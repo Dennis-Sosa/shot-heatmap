@@ -39,8 +39,10 @@ const CONFIG = {
   minutes:[0,10,20,30,45], minShots:10,
   rpe:[{value:2,label:'轻松',color:'#74d7ab'},{value:4,label:'适中',color:'#afdb78'},{value:6,label:'有点累',color:'#ffcf51'},{value:8,label:'很累',color:'#ff9753'},{value:10,label:'力竭',color:'#ff705c'}],
   periods:[{key:'current',label:'本次'},{key:'7',label:'近7天'},{key:'30',label:'近30天'},{key:'all',label:'全部'}],
-  video:{segments:[15,30,60,120,300],initialSegment:60,bitrate:1700000,maxMB:160,uploadTimeout:90000,
-    formats:['video/mp4','video/webm;codecs=vp8','video/webm']}
+  // uploadBase 仅允许填写你控制的 HTTPS 签名服务根地址。留空时只在本机保存。
+  video:{width:1280,height:720,fps:30,bitrate:2000000,segmentMs:300000,reserveBytes:100000000,
+    mp4:['video/mp4;codecs=avc1.42E01E','video/mp4'],webm:['video/webm;codecs=vp8','video/webm'],
+    uploadBase:'',timeoutMs:1500000,retryMs:5000,maxRetryMs:300000}
 };
 </script>
 <style>
@@ -415,6 +417,47 @@ h1{font-size:21px}
 #settingsBody{gap:15px}
 #settingsBody .divider{padding-top:14px}
 @media(max-width:375px){.tagTools{gap:5px}.tagTools .pin{padding:0 6px}.tagTools .textbtn{font-size:12px}.tagTools .pin .icon:first-child{display:none}}
+
+.videoHead{margin-bottom:15px;font-weight:650;font-size:17px}
+.videoHead .icon{color:var(--orange)}
+.videoHead select{color:var(--orange);background:var(--wash);border:0;min-width:132px}
+#video .grid{align-items:start}
+#videoStage{background:radial-gradient(ellipse at 50% 45%,#303237,#121317);aspect-ratio:16/10}
+#videoStage:before,#videoStage:after{content:"";position:absolute;inset:18px;pointer-events:none;border:2px solid #ffffff70;z-index:1;clip-path:polygon(0 0,22px 0,22px 22px,calc(100% - 22px) 22px,calc(100% - 22px) 0,100% 0,100% 22px,calc(100% - 22px) 22px,calc(100% - 22px) calc(100% - 22px),100% calc(100% - 22px),100% 100%,calc(100% - 22px) 100%,calc(100% - 22px) calc(100% - 22px),22px calc(100% - 22px),22px 100%,0 100%,0 calc(100% - 22px),22px calc(100% - 22px),22px 22px,0 22px)}
+#videoStage:after{display:none}
+#recordBar{top:28px;left:28px}
+#wakeLabel{position:absolute;bottom:26px;right:26px;border-radius:8px;background:#0009;padding:4px 8px;font-size:12px}
+#videoTip b{font-size:17px;color:white}
+.camSpecs{margin-top:6px;color:#c4c7cc;font-size:13px}
+#videoMessage,#serverNote,.guideCard p,#queueStatus{margin-top:12px}
+#videoStats{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--line);margin-top:15px;padding-top:16px;gap:6px}
+#videoStats div{display:grid;gap:4px;text-align:center}
+#videoStats span{font-size:12px;color:var(--sub)}
+#videoStats b{font-size:18px;white-space:nowrap}
+#videoStats div:first-child b{color:var(--orange)}
+#strategy{padding:0;border:0;margin:0;display:grid;gap:10px;min-width:0}
+#strategy legend{position:absolute;width:1px;height:1px;overflow:hidden}
+#strategy label{border:1px solid var(--line);display:flex;align-items:flex-start;padding:14px;border-radius:13px;gap:12px;cursor:pointer}
+#strategy label.chosen{background:var(--wash);border-color:var(--accent)}
+#strategy label.chosen b{color:var(--orange)}
+#strategy input{min-height:0;width:19px;height:19px;flex:none;margin:2px 0 0;accent-color:var(--accent)}
+#strategy small{display:block;margin-top:4px;color:var(--sub);line-height:1.6;white-space:normal}
+#uploadAll{margin-top:14px}
+#serverNote,.clip-info{overflow-wrap:anywhere}
+#clips .clip{padding:16px 0}
+#clips .clip .btn{min-height:44px}
+#clips .clip-info{min-width:135px}
+.libraryTools{margin:14px 0}
+.libraryTools select{max-width:78%;font-size:15px}
+#eventsLog{color:var(--orange);margin-bottom:8px}
+@media(max-width:640px){
+ #video .title{margin-bottom:10px}
+ #videoStats b{font-size:clamp(13px,3.9vw,18px);letter-spacing:-.5px}
+ #videoStats span{font-size:11px}
+ #clips .clip-info{flex:1 1 100%}
+ #clips .clip .btn{flex:1;padding:0 6px}
+ .videoHead{margin-bottom:12px;font-size:16px}
+}
 </style>
 </head>
 <body>
@@ -516,27 +559,49 @@ h1{font-size:21px}
  </section>
  <section id="history" class="stack" hidden></section>
  <section id="video" class="stack" hidden>
-  <div class="pagetop"><h1>训练录像</h1><button class="textbtn" id="toTrain" data-go="train" data-icon="target">返回记录</button></div>
+  <div class="pagetop"><h1>录像模式</h1><button class="textbtn" data-go="train" data-icon="target">返回投篮记录</button></div>
   <div class="grid">
    <article class="card">
-    <div id="videoStage"><video id="preview" autoplay muted playsinline></video><div id="videoTip"><span data-icon="camera"></span><span id="tipText">开启摄像头后可预览画面</span></div><span id="recordBar" hidden></span></div>
-    <div class="videoControls"><button class="btn primary" id="cameraBtn"></button><button class="btn" id="switchCamera" data-icon="flip" hidden>切换镜头</button><button class="btn" id="closeCamera" hidden>关闭预览</button></div>
-    <p id="videoMessage" class="note" role="status" style="margin-top:14px">网页直接调用摄像头，只录画面。录像时可返回投篮训练，请保持页面在前台并避免锁屏。</p>
-   </article>
-   <article class="card stack">
-    <h2 data-icon="settings">录像设置</h2>
-    <label class="between">自动分段<select id="segments"></select></label>
-    <div class="setting divider">
-     <label class="check"><input type="checkbox" id="uploadEnabled">本次开启自动上传</label>
-     <div id="endpointFields" class="setting" hidden>
-      <label for="endpoint">接收地址</label><input id="endpoint" type="url" placeholder="https://…" autocomplete="off" spellcheck="false">
-      <p class="note">仅填写你信任的 HTTPS 接口。每段结束后以 POST 表单发送 file、id、sessionId 和 createdAt。跨域时需服务端允许，返回 2xx 视为成功。地址不会保存。</p>
-     </div>
-     <p class="note" id="videoLimit"></p>
+    <div class="between videoHead"><label for="videoZone" class="row" data-icon="pin">当前区域</label><select id="videoZone"></select></div>
+    <div id="videoStage">
+     <video id="preview" autoplay muted playsinline></video>
+     <div id="videoTip"><span data-icon="camera"></span><b id="tipText">开启后置摄像头</b><div class="camSpecs">720p · 30 帧/秒 · 每段 5 分钟</div></div>
+     <span id="recordBar" hidden></span>
+     <span id="wakeLabel" hidden></span>
+    </div>
+    <div class="videoControls"><button class="btn primary" id="cameraBtn"></button><button class="btn" id="closeCamera" hidden>关闭预览</button></div>
+    <p id="videoMessage" class="note" role="status">只录画面，无声音。请保持本页在前台，录制时也可切换到投篮训练页选区。</p>
+    <div id="videoStats">
+     <div><span>已录时长</span><b id="recorded">00:00</b></div>
+     <div><span>本段剩余</span><b id="leftTime">05:00</b></div>
+     <div><span>本场已保存</span><b id="savedCount">0 段</b></div>
+     <div><span>可用空间</span><b id="freeSpace">估算中</b></div>
     </div>
    </article>
+   <aside class="stack">
+    <article class="card videoSettings">
+     <div class="title"><h2 data-icon="settings">上传方式</h2><span class="tag">约 75 MB / 段</span></div>
+     <fieldset id="strategy"><legend>选择一种上传方式</legend>
+      <label><input type="radio" name="policy" value="manual" checked><span><b>练完再传</b><small>先存这台设备。连接 Wi-Fi 后点「上传全部」。</small></span></label>
+      <label><input type="radio" name="policy" value="auto"><span><b>每段录完立即上传</b><small>会使用流量和电量。请保持页面打开，失败会自动重试。</small></span></label>
+     </fieldset>
+     <p class="note" id="serverNote"></p>
+     <button class="btn full" id="uploadAll">上传全部</button>
+     <div class="note" role="status" id="queueStatus"></div>
+    </article>
+    <article class="card guideCard"><h2 data-icon="camera">拍摄准备</h2>
+     <p class="note">固定三脚架，确保篮筐和投篮人同时入镜。整场保持方向和机位不变，横屏通常更容易拍全。</p>
+     <p class="note">连续录像容易发热、耗电，建议接充电宝、避开暴晒。后台和锁屏可能中断录制，返回后请确认录制标记。</p>
+     <p class="note" id="storageNote">可用空间为浏览器估值。清理网站数据会移除本机录像，重要视频请及时下载。</p>
+    </article>
+   </aside>
   </div>
-  <article class="card"><div class="title"><h2 data-icon="film">本页录像 <span id="clipCount" class="count">0</span></h2><button class="textbtn" id="clearClips">移除全部</button></div><div id="clips"></div></article>
+  <article class="card">
+   <div class="title"><h2 data-icon="film">本机录像 <span id="clipCount" class="count">0</span></h2><button class="textbtn" id="manifest" data-icon="download">导出区域清单</button></div>
+   <p class="note">下载本场所有视频及一次区域清单，放在电脑同一目录后即可离线判球。上传成功后移除本机视频，保留清单。</p>
+   <div class="between libraryTools"><select id="library" aria-label="选择录像场次"></select><button class="textbtn" id="reloadClips" data-icon="flip">刷新</button></div>
+   <div id="eventsLog" class="note"></div><div id="clips"></div>
+  </article>
  </section>
 </main>
 <div class="overlay" id="overlay" hidden><div role="dialog" aria-modal="true" aria-labelledby="dialogTitle" class="dialog" id="dialog" tabindex="-1"></div></div>
@@ -653,7 +718,7 @@ function createStore(getStorage, cfg) {
   const s={...meta(t),startedAt:iso(t),runningSince:iso(t),elapsedMs:0,endedAt:null};
   d.sessions.push(s);return s;
  }
- function timer(action){
+ function timer(action,hasVideo=false){
   return change((d,t)=>{
    const s=running(d);
    if(action==='start'&&!s)return addSession(d,t).id;
@@ -662,7 +727,7 @@ function createStore(getStorage, cfg) {
    s.runningSince=action==='resume'?iso(t):null;
    if(action==='finish'){
     s.endedAt=iso(t);
-    if(!d.shots.some(r=>r.sessionId===s.id&&!r.deletedAt))s.deletedAt=iso(t);
+    if(!hasVideo&&!d.shots.some(r=>r.sessionId===s.id&&!r.deletedAt))s.deletedAt=iso(t);
    }
    return s.id;
   });
@@ -779,6 +844,8 @@ function createStore(getStorage, cfg) {
   }
   for(const r of data.shots){
    const parent=parents.get(r.sessionId);
+   // 离线分析文件和同场手工记录不可叠加，否则会重复计数。
+   if(input.source==='shot-video-v1'&&base.shots.some(old=>old.sessionId===r.sessionId&&!old.deletedAt&&!tagList(old).includes('录像复核')))continue;
    if(!r.deletedAt&&!existing.has(r.id)&&parent&&!parent.deletedAt)shots.push(r);
   }
   const skipped=input.sessions.length+input.shots.length-added.length-shots.length;
@@ -930,7 +997,7 @@ function when(t,full=false){
 const pct=n=>n===null?'—':Number(n.toFixed(1))+'%';
 const zoneName=id=>CONFIG.zones.find(z=>z.id===id).name;
 const heat=n=>n===null?null:CONFIG.heat.filter(h=>n>=h.from).pop();
-const nav=[['train','target','投篮训练'],['analysis','chart','数据分析'],['history','history','训练历史'],['video','camera','训练录像']];
+const nav=[['train','target','投篮训练'],['analysis','chart','数据分析'],['history','history','训练历史'],['video','camera','录像模式']];
 const fresh=()=>({zoneId:CONFIG.initialZone,attempted:CONFIG.initialAttempts,made:null,rpe:null,tags:[],custom:false});
 const ui={page:'train',scope:'current',period:'all',record:fresh(),session:null,anZone:null,trendZone:null};
 let toastTimer,focusBefore,plot=null;
@@ -1110,7 +1177,7 @@ $('tagToggle').onclick=()=>{
  if(!$('tagRow').hidden)$('tags').focus();
 };
 function selectZone(id){
- ui.record.zoneId=id;drawTrainMap();
+ videoZone(id);drawTrainMap();
  if(matchMedia('(max-width:800px)').matches){
   const entry=$('entry'),limit=window.innerHeight-70;
   if(entry.getBoundingClientRect().bottom>limit)entry.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
@@ -1180,8 +1247,11 @@ $('sessionBtns').onclick=e=>{
  const action=e.target.closest('button')?.dataset.time;if(!action)return;
  if(action==='finish'){
   const t=store.totals(store.rows('current'));
-  confirmAction('结束本次训练？',(t.count?'共 '+t.count+' 组，'+t.attempted+' 投 '+t.made+' 中，命中率 '+pct(t.rate)+'。结束后可在训练历史中查看。':'本次尚未记录出手，结束后不会保留空训练。')+(rec.active?' 录像也将停止。':''),'结束训练',()=>{
-   const id=store.timer('finish');stopCamera();ui.record=fresh();ui.session=t.count?id:null;go(t.count?'history':'train');notify('训练已结束');
+  const sid=store.current()?.id;
+  let filmed=rec.sid===sid&&(recBusy()||sessionVideos().length>0);
+  try{filmed=filmed||!!localStorage.getItem(CONFIG.key+'.filmed.'+sid)}catch{}
+  confirmAction('结束本次训练？',(t.count?'共 '+t.count+' 组，'+t.attempted+' 投 '+t.made+' 中，命中率 '+pct(t.rate)+'。结束后可在训练历史中查看。':filmed?'本场录像将保留，稍后可导入复核结果。':'本次尚未记录出手，结束后不会保留空训练。')+(rec.active?' 录像也将停止。':''),'结束训练',()=>{
+   const id=store.timer('finish',filmed);stopCamera();ui.record=fresh();ui.session=t.count?id:null;go(t.count?'history':'train');notify('训练已结束');
   });
  }else attempt(()=>{store.timer(action);render()});
 };
@@ -1293,13 +1363,13 @@ function resetView(){
  ui.record=fresh();ui.anZone=null;ui.trendZone=null;ui.session=null;ui.period='all';ui.scope='current';
 }
 function switchDemo(on){
- if(rec.stream||rec.opening)return notify('请先关闭摄像头。');
+ if(recBusy()||rec.pending)return notify('请先结束录像或上传。');
  if(on)store.loadDemo();else store.leaveDemo();
- resetView();ui.scope=on?'all':'current';closeDialog();go(on?'analysis':'train');
+ videoAccountChange();resetView();ui.scope=on?'all':'current';closeDialog();go(on?'analysis':'train');
 }
 $('leaveDemo').onclick=()=>switchDemo(false);
 function settings(){
- const demo=store.demo,blocked=!!rec.stream||rec.opening;
+ const demo=store.demo,blocked=recBusy()||!!rec.pending;
  const last=store.backupState().last;
  dialog('设置','<div class="stack" id="settingsBody"><div class="setting"><h3>外观</h3><div class="segmented" id="themes">'+[['system','跟随系统'],['light','浅色'],['dark','深色']].map(([key,v])=>'<button data-theme="'+key+'" class="'+(store.theme===key?'active':'')+'">'+v+'</button>').join('')+'</div></div>'+
  '<div class="setting divider"><h3>数据备份'+(demo?' · 示例模式':store.key===CONFIG.key?' · 本机':' · 账号')+'</h3>'+
@@ -1345,7 +1415,7 @@ function exportFile(csv){
 function previewImport(input,guest=false){
  const p=store.preview(input),n=p.added.length,m=p.shots.length;
  dialog(guest?'合并本机记录':'导入预览','<div class="previewNums"><div><b>'+n+'</b>新增场次</div><div><b>'+m+'</b>新增投篮组</div><div><b>'+p.skipped+'</b>跳过记录</div></div>'+
- '<p class="note">按唯一编号合并，重复项和已删除的记录会跳过。现有内容保持不变。'+(p.closed?'本机有训练进行中，导入的未结束训练将归档。':'')+(store.demo?'本次只导入示例库。':store.key!==CONFIG.key?'新增记录将同步到当前账号。':'')+'</p>'+
+ '<p class="note">按唯一编号合并，重复项和已删除的记录会跳过。现有内容保持不变。'+(input.source==='shot-video-v1'?'同场已有手动记录时跳过自动结果，避免重复计数。':'')+''+(p.closed?'本机有训练进行中，导入的未结束训练将归档。':'')+(store.demo?'本次只导入示例库。':store.key!==CONFIG.key?'新增记录将同步到当前账号。':'')+'</p>'+
  '<div class="actions"><button class="btn" data-close>取消</button><button class="btn primary" id="merge" '+(!n&&!m?'disabled':'')+'>'+(n||m?'确认合并':'无新增记录')+'</button></div>');
  $('merge').onclick=()=>attempt(()=>{
   store.merge(p);closeDialog();go('history');notify('已新增 '+n+' 场训练、'+m+' 组投篮');
@@ -1574,14 +1644,22 @@ function createCloud(cfg,store,events){
   if(!project||!navigator.onLine||store.demo)return;
   if(!client)init();else if(identity)schedule(250);
  }
- return {init,diagnose,signIn,logout,schedule,sync,reconnect,
+ // 仅供受信任的上传服务校验身份，签名有效期由后台控制。
+ async function uploadToken(uid){
+  if(!client||!uid||uid!==identity?.id||project.url!==cfg.supabase.url||!/^https:\/\/[^/]+\/?$/.test(cfg.video.uploadBase))
+   throw Error('请检查上传服务和登录账号');
+  const {data,error}=await client.auth.getSession();
+  if(error||data.session?.user.id!==uid)throw Error('请重新登录');
+  return data.session.access_token;
+ }
+ return {init,diagnose,signIn,logout,schedule,sync,reconnect,uploadToken,
   get project(){return project},get user(){return identity},get state(){return state},get pending(){return pending}};
 }
 
 const cloud=createCloud(CONFIG,store,{
  status:syncNotice,
  account(user){
-  resetView();closeDialog();go('train');
+  videoAccountChange();resetView();closeDialog();go('train');
   if(user){notify('已切换到账号资料库。');cloudDialog()}
   else notify('已切回未登录的本机资料库。');
  },
@@ -1625,7 +1703,7 @@ function cloudDialog(){
  }else{
   $('projectUrl').value=p?.url||'';$('projectKey').value=p?.anonKey||'';
   bind('saveProject',()=>{
-   if(rec.stream||rec.opening||rec.clips.length)throw Error('页面将刷新，请先关闭摄像头并保存、移除临时录像。');
+   if(recBusy()||rec.emergency.size||rec.pending)throw Error('页面将刷新，请先关闭摄像头并保存、移除临时录像。');
    const value=publicProject($('projectUrl').value,$('projectKey').value);
    localStorage.setItem(CONFIG.key+'.project',JSON.stringify(value));
    sessionStorage.setItem(CONFIG.key+'.check','1');location.reload();
@@ -1635,7 +1713,7 @@ function cloudDialog(){
  bind('checkCloud',()=>cloud.diagnose());
 }
 function accountChanged(){
- if(rec.stream||rec.clips.length){notify('其他标签页切换了账号，请保存录像后刷新。');return}
+ if(recBusy()||rec.emergency.size||rec.pending){notify('其他标签页切换了账号，请保存录像后刷新。');return}
  location.reload();
 }
 async function startCloud(){
@@ -1655,157 +1733,492 @@ window.addEventListener('offline',()=>cloud.schedule());
 window.addEventListener('pageshow',e=>{if(e.persisted)cloud.reconnect()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){backupNotice();cloud.reconnect()}});
 setInterval(()=>{if(!document.hidden)cloud.reconnect()},CONFIG.supabase.pollMs);
-/* 摄像头模块。每一段单独封装，录像二进制只在本页内存中保留。 */
-const rec={stream:null,opening:false,facing:'environment',active:false,recorder:null,part:0,since:0,timer:0,clips:[],upload:'',pending:0};
-const mediaOK=!!(window.isSecureContext&&navigator.mediaDevices?.getUserMedia&&window.MediaRecorder);
-const clipBytes=()=>rec.clips.reduce((s,c)=>s+c.blob.size,0);
-const remaining=()=>CONFIG.video.maxMB*1048576-clipBytes();
-const likelySize=()=>Number($('segments').value)*CONFIG.video.bitrate/8;
-const videoNote=text=>$('videoMessage').textContent=text;
-function updateVideoTime(){
- if(!rec.active&&!rec.stream&&!rec.opening)return;
- const time=duration(rec.active?Date.now()-rec.since:0);
- $('recordBar').textContent='第 '+rec.part+' 段 · '+time;
- $('cameraSummary').textContent=rec.active?'录像中 · 第 '+rec.part+' 段 · '+time:rec.opening?'正在开启摄像头':'摄像头预览已开启';
+/* 录像仓库。片段索引与大文件分库存放，列表查询不加载视频。 */
+function createVideoStore(){
+ let opening;
+ function db(){
+  if(!opening)opening=new Promise((resolve,reject)=>{
+   const r=indexedDB.open('shot-tracker-video',1);
+   r.onupgradeneeded=()=>{
+    for(const name of ['meta','files','events'])r.result.createObjectStore(name);
+   };
+   r.onsuccess=()=>{r.result.onversionchange=()=>{r.result.close();opening=null};resolve(r.result)};
+   r.onerror=()=>{opening=null;reject(r.error)};
+   r.onblocked=()=>reject(Error('请关闭其他追踪器页面后重试。'));
+  });
+  return opening;
+ }
+ async function tx(names,mode,fn){
+  const handle=await db();
+  return new Promise((resolve,reject)=>{
+   const t=handle.transaction(names,mode);
+   let value;
+   t.oncomplete=()=>resolve(value);t.onabort=()=>reject(t.error||Error('本机存储失败'));
+   try{fn(name=>t.objectStore(name),v=>value=v)}catch(err){t.abort();reject(err)}
+  });
+ }
+ const read=(table,key)=>tx([table],'readonly',(s,done)=>{
+  const r=key===undefined?s(table).getAll():s(table).get(key);r.onsuccess=()=>done(r.result);
+ });
+ async function save(meta,blob){
+  const put=value=>tx(['meta','files'],'readwrite',s=>{s('files').add(value,meta.id);s('meta').add(meta,meta.id)});
+  try{await put(blob)}catch(e){
+   if(!['DataCloneError','UnknownError'].includes(e.name))throw e;
+   await put({bytes:await blob.arrayBuffer(),type:blob.type});
+  }
+ }
+ function patch(id,fields,removeFile=false){
+  return tx(['meta','files'],'readwrite',(s,done)=>{
+   const r=s('meta').get(id);
+   r.onsuccess=()=>{
+    const m=r.result;if(!m||m.deletedAt||m.state==='sent'&&!fields.deletedAt)return;
+    Object.assign(m,fields,{updatedAt:new Date().toISOString()});
+    if(removeFile)s('files').delete(id);
+    s('meta').put(m,id);done(m);
+   };
+  });
+ }
+ return {save,patch,file:async id=>{const f=await read('files',id);return f?.bytes instanceof ArrayBuffer?new Blob([f.bytes],{type:f.type}):f},all:()=>read('meta'),events:()=>read('events'),
+  event:e=>tx(['events'],'readwrite',s=>s('events').put(e,e.id)),open:db};
+}
+const videoStore=createVideoStore(),vc=CONFIG.video;
+const newId=()=>crypto.randomUUID?.()||'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{
+ const n=crypto.getRandomValues(new Uint8Array(1))[0]%16;return (c==='x'?n:(n&3)|8).toString(16)
+});
+const rec={stream:null,opening:false,active:false,starting:false,resume:false,finalizing:0,
+ current:null,sid:null,scope:null,part:0,elapsed:0,library:null,meta:[],events:[],wake:null,
+ free:null,db:false,first:true,auto:false,pending:null,emergency:new Map(),urls:new Map(),
+ lockRequested:false,refreshId:0,interrupted:null,serial:0,ready:false,mutedTimer:null};
+const mediaOK=!!(isSecureContext&&navigator.mediaDevices?.getUserMedia&&window.MediaRecorder);
+const videoNote=msg=>$('videoMessage').textContent=msg;
+const mb=n=>n>=1e9?(n/1e9).toFixed(1)+' GB':n>0&&n<100000?Math.ceil(n/1000)+' KB':(n/1e6).toFixed(1)+' MB';
+const stamp=t=>new Date(t).toISOString();
+const recBusy=()=>rec.active||rec.resume||rec.opening||rec.starting||!!rec.stream||rec.finalizing>0;
+const sessionVideos=(sid=rec.sid)=>rec.meta.filter(m=>m.sessionId===sid&&!m.deletedAt);
+const canView=owner=>owner===store.key||owner===CONFIG.key&&!store.demo;
+const fileBase=m=>m.sessionId+'_'+String(m.segmentIndex).padStart(4,'0')+'_'+m.startedAt;
+function metaJSON(m){
+ const {owner,state,attempts,nextRetry,error,queuedFor,...data}=m;
+ return {...data,interruptions:rec.events.filter(e=>e.sessionId===m.sessionId&&e.segmentIndex===m.segmentIndex)
+    .map(({owner,...e})=>e)};
+}
+function videoZone(id){
+ if(!CONFIG.zones.some(z=>z.id===id))return;
+ ui.record.zoneId=id;$('videoZone').value=id;
+ const m=rec.current;
+ if(m&&m.zones[m.zones.length-1].zoneId!==id){
+  m.zones.push({segmentIndex:m.segmentIndex,offsetSec:+((performance.now()-m.clock)/1000).toFixed(3),zoneId:id});
+ }
+}
+function videoStats(){
+ const ms=rec.current?Math.max(0,performance.now()-rec.current.clock):0;
+ const seconds=Math.max(0,Math.ceil((vc.segmentMs-ms)/1000));
+ const elapsed=duration(rec.elapsed+ms);
+ $('recorded').textContent=elapsed;$('leftTime').textContent=duration(seconds*1000);
+ $('savedCount').textContent=sessionVideos().length+' 段';
+ $('recordBar').textContent='第 '+rec.part+' 段 · '+elapsed;
+ $('cameraSummary').textContent=rec.active?'录像中 · 第 '+rec.part+' 段 · '+elapsed:rec.resume?'录像中断，等待恢复':rec.opening?'正在开启摄像头':rec.finalizing?'正在保存录像':'摄像头预览已开启';
+}
+function updateVideoTime(){if(ui.page==='video'||recBusy())videoStats()}
+async function space(){
+ try{
+  const q=await navigator.storage?.estimate?.();
+  rec.free=Number.isFinite(q?.quota)&&Number.isFinite(q?.usage)?Math.max(0,q.quota-q.usage):null;
+ }catch{rec.free=null}
+ $('freeSpace').textContent=rec.free===null?'未知':mb(rec.free);
 }
 function showCamera(){
  const ready=!!rec.stream;
- $('cameraBar').hidden=ui.page==='video'||(!ready&&!rec.opening);
+ $('cameraBar').hidden=ui.page==='video'||!recBusy();
  $('videoTip').hidden=ready;
- $('tipText').textContent=rec.opening?'正在请求摄像头权限…':mediaOK?'开启摄像头后可预览画面':'请通过 HTTPS 在支持录像的浏览器中打开';
+ $('tipText').textContent=rec.opening?'正在请求摄像头权限…':!mediaOK?'请使用支持录制的 HTTPS 浏览器':rec.resume?'等待恢复录制':'开启后置摄像头';
  $('recordBar').hidden=!rec.active;
- $('cameraBtn').innerHTML=icon(rec.active?'stop':ready?'play':'camera')+(rec.active?'停止录像':ready?'开始录像':'开启摄像头');
+ $('wakeLabel').hidden=!rec.active;$('wakeLabel').textContent=rec.wake?'屏幕常亮':'请保持屏幕开启';
+ $('cameraBtn').innerHTML=icon(rec.active?'stop':ready||rec.resume?'play':'camera')+
+  (rec.active?'停止录像':rec.opening?'连接中…':rec.resume?'重新开始新段':ready?'开始录像':'开启摄像头');
+ $('cameraBtn').disabled=rec.opening||rec.starting||!mediaOK||!rec.db||store.demo||!rec.active&&!!rec.finalizing;
  $('cameraBtn').classList.toggle('red',rec.active);
- $('cameraBtn').disabled=rec.opening||!mediaOK||(!rec.active&&!!rec.recorder);
- $('switchCamera').hidden=$('closeCamera').hidden=!ready||rec.active;
- for(const id of ['segments','uploadEnabled','endpoint'])$(id).disabled=rec.active;
- updateVideoTime();
+ $('closeCamera').hidden=(!ready&&!rec.resume)||rec.active;
+ $('closeCamera').textContent=rec.resume?'取消恢复':'关闭预览';
+ $('videoZone').value=ui.record.zoneId;
+ if(store.demo)videoNote('示例模式不录制，请先返回个人数据。');
+ videoStats();uploadControls();
 }
-function releaseStream(){
- const s=rec.stream;rec.stream=null;$('preview').srcObject=null;
- s?.getTracks().forEach(t=>t.stop());
+function releaseCamera(){
+ clearTimeout(rec.mutedTimer);
+ const old=rec.stream;rec.stream=null;$('preview').srcObject=null;
+ old?.getTracks().forEach(t=>t.stop());
+ const lock=rec.wake;rec.wake=null;if(lock)lock.release().catch(()=>{});
+}
+async function wake(){
+ if(!rec.active||rec.wake||rec.lockRequested||document.hidden||!navigator.wakeLock)return;
+ rec.lockRequested=true;
+ try{
+  const lock=await navigator.wakeLock.request('screen');
+  if(!rec.active||document.hidden){await lock.release();return}
+  rec.wake=lock;
+  lock.addEventListener('release',()=>{if(rec.wake===lock){rec.wake=null;showCamera()}});
+ }catch{}finally{rec.lockRequested=false;showCamera()}
 }
 async function openCamera(){
- if(rec.opening||!mediaOK)return;
- rec.opening=true;releaseStream();showCamera();
+ if(rec.opening||!mediaOK||!rec.db||store.demo)return false;
+ const serial=++rec.serial;
+ rec.opening=true;showCamera();
  try{
-  const s=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:rec.facing},width:{ideal:1280},height:{ideal:720},frameRate:{ideal:24}}});
-  if(document.hidden){s.getTracks().forEach(t=>t.stop());return}
-  rec.stream=s;
-  s.getVideoTracks()[0].onended=()=>{if(rec.stream===s)stopCamera('摄像头已断开，请重新开启。')};
-  $('preview').srcObject=s;await $('preview').play();
-  videoNote('预览已开启，确认取景后开始录像。请保持页面在前台。');
+  const stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{
+   facingMode:{ideal:'environment'},width:{ideal:vc.width},height:{ideal:vc.height},frameRate:{ideal:vc.fps,max:vc.fps}
+  }});
+  if(serial!==rec.serial||document.hidden){stream.getTracks().forEach(t=>t.stop());return false}
+  rec.stream=stream;
+  const track=stream.getVideoTracks()[0],info=track.getSettings?.()||{};
+  track.onended=()=>{if(rec.stream===stream)interruptVideo('摄像头断开')};
+  track.onmute=()=>{clearTimeout(rec.mutedTimer);rec.mutedTimer=setTimeout(()=>{if(rec.stream===stream&&track.muted)interruptVideo('摄像头暂停')},1800)};
+  track.onunmute=()=>clearTimeout(rec.mutedTimer);
+  $('preview').srcObject=stream;
+  try{await $('preview').play()}catch(e){if(ui.page==='video'&&!document.hidden)throw e}
+  if(rec.stream!==stream||document.hidden)return false;
+  const actual=info.width&&info.height?info.width+' × '+info.height+' · '+Math.round(info.frameRate||vc.fps)+' 帧/秒':'取景已开启';
+  videoNote(actual+(info.facingMode==='user'?' · 当前为前置镜头，请确认设备后置摄像头可用。':' · 确认能同时看到投篮人和篮筐。'));
+  return true;
  }catch(e){
-  releaseStream();
-  videoNote(e.name==='NotAllowedError'?'未获得摄像头权限。请在浏览器的网站设置中允许访问，并通过 HTTPS 打开。':e.name==='NotFoundError'?'未找到可用摄像头。':'无法开启预览，请检查摄像头是否被其他应用占用。');
+  releaseCamera();videoNote(e.name==='NotAllowedError'?'未获得摄像头权限。请在浏览器的网站设置中允许访问。':'无法开启摄像头，检查是否被占用后再试。');
+  return false;
  }finally{rec.opening=false;showCamera()}
 }
-function stopCamera(message){
- const hadStream=!!rec.stream;
- rec.active=false;clearTimeout(rec.timer);
- if(rec.recorder&&rec.recorder.state!=='inactive'){
-  try{rec.recorder.stop()}catch{}
+// 按平台优先选择容器，再按特性检测回退。每段新建 MediaRecorder。
+function recorderFor(stream){
+ const apple=/iPad|iPhone|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1||/Safari/.test(navigator.userAgent)&&!/Chrome|Chromium|Android/.test(navigator.userAgent);
+ const candidates=apple?[...vc.mp4,...vc.webm]:[...vc.webm,...vc.mp4];
+ for(const mimeType of candidates){
+  if(MediaRecorder.isTypeSupported&&!MediaRecorder.isTypeSupported(mimeType))continue;
+  try{return new MediaRecorder(stream,{mimeType,videoBitsPerSecond:vc.bitrate})}catch{}
  }
- releaseStream();showCamera();
- if(hadStream)videoNote(message||'已关闭摄像头。离开页面前，请下载需要保留的录像。');
+ throw Error('此浏览器不支持独立的 MP4 或 WebM 录制。');
 }
-function addClip(clip){
- rec.clips.unshift(clip);
- const el=document.createElement('div');el.className='clip';el.id='clip-'+clip.id;
- el.innerHTML='<div class="clip-info"><b>'+when(clip.createdAt)+' · '+duration(clip.ms)+'</b><div class="muted small" data-status></div></div>'+
- '<button class="btn" data-play>回放</button><a class="btn" href="'+clip.url+'" download="'+clip.name+'">下载</a><button class="round danger" data-remove aria-label="移除录像">'+icon('bin')+'</button><video controls playsinline preload="none" hidden></video>';
- $('clips').prepend(el);clip.el=el;
- const player=el.querySelector('video');
- el.querySelector('[data-play]').onclick=async e=>{
-  if(player.hidden){
-   player.hidden=false;player.src=clip.url;e.currentTarget.textContent='收起';try{await player.play()}catch{}
-  }else{player.pause();player.hidden=true;e.currentTarget.textContent='回放'}
+function beginSegment(){
+ if(!rec.stream||document.hidden||store.key!==rec.scope)throw Error('页面已离开或资料库改变。');
+ const recorder=recorderFor(rec.stream),startedAt=Date.now(),segmentIndex=++rec.part;
+ const m={id:newId(),sessionId:rec.sid,segmentIndex,startedAt,clock:performance.now(),recorder,
+   owner:rec.scope,parts:[],zones:[{segmentIndex,offsetSec:0,zoneId:ui.record.zoneId}],
+   trainingElapsedMs:store.current()?.id===rec.sid?store.elapsed(store.current()):rec.elapsed,
+   specs:rec.stream.getVideoTracks()[0].getSettings?.()||{},interruption:null};
+ recorder.ondataavailable=e=>{if(e.data?.size)m.parts.push(e.data)};
+ recorder.onerror=()=>{if(rec.current===m)interruptVideo('录制异常')};
+ recorder.onstop=()=>{
+  if(rec.current===m)interruptVideo('录制意外停止');
+  if(!m.saved){m.saved=true;persistClip(m)}
  };
- el.querySelector('[data-remove]').onclick=()=>confirmAction('移除这段录像？','仅删除本页中的临时录像。','移除',()=>removeClip(clip),true);
- if(clip.endpoint)uploadClip(clip);else clipStatus(clip,'仅本页');
- showClips();
+ recorder.start(2000);
+ rec.current=m;rec.active=true;rec.resume=false;
+ m.timer=setTimeout(()=>finishPart(true),vc.segmentMs);
+ showCamera();wake();
 }
-function clipStatus(c,text){c.el.querySelector('[data-status]').textContent=(c.blob.size/1048576).toFixed(1)+' 兆字节 · '+text}
-function showClips(){
- $('clipCount').textContent=rec.clips.length;
- $('clearClips').disabled=!rec.clips.length||!!rec.pending;
- $('noClips').hidden=!!rec.clips.length;
+// 分段时立即启动下一个编码器，旧段在 stop 事件到达后异步入库。
+function finishPart(again,reason=null){
+ const m=rec.current;if(!m)return;
+ clearTimeout(m.timer);rec.current=null;
+ m.durationMs=Math.max(1,Math.round(performance.now()-m.clock));m.endedAt=Date.now();m.interruption=reason;
+ rec.elapsed+=m.durationMs;rec.finalizing++;rec.active=false;
+ try{if(m.recorder.state!=='inactive')m.recorder.stop()}catch{}
+ if(again&&!document.hidden&&rec.stream){
+  try{beginSegment()}catch(e){releaseCamera();videoNote('下一段未启动。'+e.message)}
+ }
+ showCamera();
 }
-function removeClip(c){
- c.el.querySelector('video').pause();c.el.remove();URL.revokeObjectURL(c.url);
- rec.clips=rec.clips.filter(x=>x!==c);showClips();
-}
-async function uploadClip(c){
- rec.pending++;showClips();clipStatus(c,'上传中');
- const remove=c.el.querySelector('[data-remove]');remove.disabled=true;
- const body=new FormData();body.append('file',c.blob,c.name);
- for(const key of ['id','sessionId','createdAt'])body.append(key,c[key]||'');
- const control=new AbortController(),timeout=setTimeout(()=>control.abort(),CONFIG.video.uploadTimeout);
+async function persistClip(m){
+ const type=(m.recorder.mimeType||m.parts[0]?.type||'video/mp4').split(';')[0].toLowerCase();
+ const blob=new Blob(m.parts,{type});m.parts=[];
+ const t=stamp(m.startedAt);
+ const meta={id:m.id,sessionId:m.sessionId,owner:m.owner,segmentIndex:m.segmentIndex,
+  startedAt:m.startedAt,endedAt:m.endedAt,durationMs:m.durationMs,trainingElapsedMs:m.trainingElapsedMs,
+  zones:m.zones,interruption:m.interruption,type,size:blob.size,name:fileBase(m)+(type==='video/webm'?'.webm':'.mp4'),
+  width:m.specs.width,height:m.specs.height,fps:m.specs.frameRate,bitrate:m.recorder.videoBitsPerSecond||vc.bitrate,
+  createdAt:t,updatedAt:stamp(Date.now()),deletedAt:null,state:'local',attempts:0,nextRetry:0};
+ if(rec.auto&&canUpload()&&m.owner===store.key){meta.state='queued';meta.queuedFor=cloud.user.id}
  try{
-  const res=await fetch(c.endpoint,{method:'POST',body,credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:control.signal});
-  if(!res.ok)throw Error();
-  clipStatus(c,'已上传');c.uploaded=true;
+  if(!blob.size){videoNote('本段未收到有效画面，请检查摄像头。');return}
+  await videoStore.save(meta,blob);
+  await reloadLibrary();await space();pump();
+  if(rec.active&&rec.free!==null&&rec.free<vc.reserveBytes)stopCamera('可用空间不足，已安全停止。请下载或上传录像。');
  }catch{
-  clipStatus(c,'上传失败，已暂存');
-  const retry=document.createElement('button');retry.className='btn';retry.textContent='重试';
-  retry.onclick=()=>{retry.remove();uploadClip(c)};remove.before(retry);
- }finally{clearTimeout(timeout);remove.disabled=false;rec.pending--;showClips()}
+  rec.emergency.set(meta.id,{meta,blob});
+  stopCamera('本机写入失败，已停止。请先下载标红的临时视频与清单，勿刷新。');await reloadLibrary();
+ }finally{rec.finalizing--;showCamera();if(rec.resume&&!document.hidden)resumeVideo()}
 }
-function segment(){
- if(!rec.stream||!rec.active)return;
- if(remaining()<likelySize()){stopCamera('暂存空间不足。请先下载并移除部分录像，或缩短分段。');return}
- const parts=[],start=Date.now(),sessionId=store.current()?.id||null,endpoint=rec.upload;
- let recorder;
+function stopCamera(message){
+ rec.serial++;rec.resume=false;const was=recBusy();
+ finishPart(false);releaseCamera();showCamera();
+ if(was)videoNote(message||'录像已停止。请确认片段已经保存，再离开页面。');
+}
+function interruptVideo(reason){
+ if(!rec.active){if(!rec.resume&&rec.stream)stopCamera('预览已关闭。');return}
+ const now=Date.now(),e={id:newId(),owner:rec.scope,sessionId:rec.sid,segmentIndex:rec.part,
+    offsetSec:+((performance.now()-rec.current.clock)/1000).toFixed(3),reason,at:stamp(now),createdAt:stamp(now),updatedAt:stamp(now),deletedAt:null};
+ rec.interrupted=e;rec.resume=true;rec.serial++;
+ videoStore.event(e).catch(()=>{});
+ finishPart(false,{at:e.at,reason});releaseCamera();
+ videoNote(when(e.at)+' 录像中断，回到前台后会尝试续录新段。');showCamera();
+ if(!document.hidden)setTimeout(resumeVideo,800);
+}
+async function resumeVideo(){
+ if(!rec.resume||document.hidden||rec.opening||rec.starting||rec.finalizing)return;
+ if(rec.scope!==store.key||store.demo)return stopCamera('资料库已切换，已停止续录。');
+ const msg=when(rec.interrupted.at)+' 录像中断';
+ notify(msg+'，正在尝试恢复。');
+ await startVideo(true);
+ if(rec.active){videoNote(msg+'，已恢复为第 '+rec.part+' 段。');notify('已恢复录像 · 第 '+rec.part+' 段')}
+ else if(!document.hidden&&rec.resume){notify('未能自动恢复，请在录像页手动重试。')}
+}
+async function startVideo(resume=false){
+ if(rec.active||rec.starting||rec.finalizing||store.demo)return;
+ rec.starting=true;showCamera();
  try{
-  const mime=CONFIG.video.formats.find(f=>MediaRecorder.isTypeSupported?.(f));
-  const opts={videoBitsPerSecond:CONFIG.video.bitrate};
-  if(mime)opts.mimeType=mime;
-  try{recorder=new MediaRecorder(rec.stream,opts)}catch{recorder=new MediaRecorder(rec.stream)}
-  rec.recorder=recorder;rec.since=start;rec.part++;
-  recorder.ondataavailable=e=>{if(e.data?.size)parts.push(e.data)};
-  recorder.onerror=()=>stopCamera('录制中断。请检查可用空间与摄像头权限。');
-  recorder.onstop=()=>{
-   clearTimeout(rec.timer);rec.recorder=null;
-   const end=Date.now(),type=recorder.mimeType||parts[0]?.type||'video/mp4';
-   if(!parts.length){stopCamera('未获取到有效视频，请重新录制。');showCamera();return}
-   const blob=new Blob(parts,{type}),createdAt=new Date(start).toISOString();
-   const id=crypto.randomUUID?.()||Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
-   addClip({id,sessionId,createdAt,updatedAt:new Date(end).toISOString(),deletedAt:null,ms:end-start,endpoint,blob,url:URL.createObjectURL(blob),name:'训练录像-'+start+(type.includes('webm')?'.webm':'.mp4')});
-   if(rec.active)segment();else showCamera();
-  };
-  recorder.start();
-  rec.timer=setTimeout(()=>{if(recorder.state==='recording')recorder.stop()},Number($('segments').value)*1000);
-  showCamera();
- }catch{rec.recorder=null;stopCamera('浏览器无法使用当前录像格式，请尝试更新浏览器。')}
+  if(!rec.stream&&!(await openCamera()))return;
+  if(!resume){
+   await space();
+   if(rec.free!==null&&rec.free<vc.reserveBytes)throw Error('浏览器可用空间不足，请至少预留 100 MB。');
+   if(document.hidden||!rec.stream)return;
+   if(!store.current())store.timer('start');
+   const s=store.current();rec.scope=store.key;rec.sid=s.id;rec.library=s.id;
+   const prev=(await videoStore.all()).filter(x=>x.sessionId===s.id&&x.owner===rec.scope);
+   rec.part=prev.reduce((n,x)=>Math.max(n,x.segmentIndex),0);
+   rec.elapsed=prev.reduce((n,x)=>n+x.durationMs,0);
+   if(document.hidden||!rec.stream||rec.scope!==store.key)return;
+   try{localStorage.setItem(CONFIG.key+'.filmed.'+s.id,'1')}catch{}
+  }
+  beginSegment();videoNote('每 5 分钟独立保存一段。切换位置请更新当前区域，整场保持机位不变。');
+  reloadLibrary();
+ }catch(e){videoNote(e.message||'录制失败，请重试。');releaseCamera()}
+ finally{rec.starting=false;showCamera()}
 }
-function startRecording(endpoint=''){
- if(!rec.stream||rec.active||rec.recorder)return;
- rec.upload=endpoint;rec.part=0;rec.active=true;
- videoNote('录制中，每 '+$('segments').value+' 秒分段。请保持页面在前台，切到后台将停止录制。');
- segment();
+
+// 录像库只让当前用户看到自己的录像和本机访客录像。单独下载同名 JSON 也能处理单段。
+function downloadBlob(blob,name){
+ const link=document.createElement('a'),url=URL.createObjectURL(blob);
+ link.href=url;link.download=name;document.body.append(link);link.click();link.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),120000);
 }
-$('cameraBtn').onclick=()=>{
- if(!rec.stream)return openCamera();
- if(rec.active)return stopCamera();
- if(!$('uploadEnabled').checked)return startRecording();
+const jsonBlob=obj=>new Blob([JSON.stringify(obj,null,2)],{type:'application/json'});
+const getClip=id=>rec.emergency.has(id)?Promise.resolve(rec.emergency.get(id).blob):videoStore.file(id);
+function clearPlayers(){
+ for(const url of rec.urls.values())URL.revokeObjectURL(url);
+ rec.urls.clear();
+}
+async function reloadLibrary(){
+ const n=++rec.refreshId;
  try{
-  const url=new URL($('endpoint').value.trim());
-  if(url.protocol!=='https:'||url.username||url.password||url.hash)throw Error();
-  confirmAction('允许自动上传本轮录像？','每一段录像都会发送到 '+url.origin+'。请确认你信任该服务。','同意并录制',()=>startRecording(url.href));
- }catch{notify('请填写有效的 HTTPS 接收地址。')}
+  const [list,events]=await Promise.all([videoStore.all(),videoStore.events()]);
+  if(n!==rec.refreshId)return;
+  rec.meta=[...list,...Array.from(rec.emergency.values(),x=>x.meta)].filter(m=>canView(m.owner)&&!store.demo)
+    .sort((a,b)=>b.startedAt-a.startedAt);
+  rec.events=events.filter(e=>canView(e.owner)&&!store.demo);
+  rec.db=true;
+  if(!rec.sid&&rec.meta.length){
+   rec.sid=store.current()?.id||rec.meta[0].sessionId;
+   rec.elapsed=sessionVideos().reduce((n,v)=>n+v.durationMs,0);
+  }
+  renderClips();showCamera();
+ }catch{rec.db=false;videoNote('无法访问 IndexedDB。请检查浏览器的网站存储权限，再点击刷新。');showCamera()}
+}
+function renderClips(){
+ const all=rec.meta.filter(m=>!m.deletedAt),sessions=[...new Set(all.map(m=>m.sessionId))];
+ if(!sessions.includes(rec.library))rec.library=sessions[0]||null;
+ $('library').innerHTML='';
+ for(const id of sessions){
+  const items=all.filter(m=>m.sessionId===id);
+  $('library').add(new Option(when(items[items.length-1].createdAt,true)+' · '+items.length+' 段',id));
+ }
+ $('library').value=rec.library||'';$('library').disabled=!sessions.length;
+ const items=all.filter(m=>m.sessionId===rec.library);
+ $('clipCount').textContent=all.filter(m=>m.state!=='sent').length;
+ $('manifest').disabled=!items.length;
+ $('eventsLog').textContent=rec.events.filter(e=>e.sessionId===rec.library)
+  .map(e=>when(e.at)+' 第 '+e.segmentIndex+' 段中断（'+e.reason+'）').join(' · ');
+ const root=$('clips');
+ for(const el of Array.from(root.children)){
+  if(!items.some(m=>el.dataset.id===m.id)){
+   const url=rec.urls.get(el.dataset.id);if(url)URL.revokeObjectURL(url);
+   rec.urls.delete(el.dataset.id);el.remove();
+  }
+ }
+ if(!items.length){root.innerHTML='<div class="empty">暂无录像，片段录完后会自动保存</div>';return}
+ for(const m of items.slice().reverse()){
+  let el=$('clip-'+m.id);
+  if(!el){
+   el=document.createElement('div');el.id='clip-'+m.id;el.className='clip';el.dataset.id=m.id;
+   el.innerHTML='<div class="clip-info"><b></b><div class="small muted"></div></div><button class="btn" data-action="play">回放</button><button class="btn" data-action="file">视频</button><button class="btn" data-action="meta">清单</button><button class="round danger" aria-label="移除本段" data-action="remove">'+icon('bin')+'</button><video controls playsinline hidden></video>';
+   root.prepend(el);
+  }
+  const sent=m.state==='sent',emergency=rec.emergency.has(m.id),busy=rec.pending===m.id;
+  const status=emergency?'未写入，请立即下载':sent?'已上传 · 本机视频已移除':busy?'上传中':m.state==='queued'?(m.attempts?'重试 '+m.attempts+' · '+m.error:'排队中'):'已存本机';
+  el.querySelector('b').textContent='第 '+m.segmentIndex+' 段 · '+duration(m.durationMs)+' · '+zoneName(m.zones[0].zoneId)+(m.zones.length>1?' 等':'');
+  const info=el.querySelector('.small');info.classList.toggle('danger',emergency||!!m.error);
+  info.textContent=when(m.createdAt)+' · '+mb(m.size)+' · '+status+(m.interruption?' · 录制中断':'');
+  el.querySelectorAll('[data-action]').forEach(b=>{
+   b.hidden=sent&&['play','file'].includes(b.dataset.action);
+   b.disabled=busy&&b.dataset.action==='remove';
+   if(b.dataset.action==='file')b.textContent='下载视频';
+  });
+  if(sent&&rec.urls.has(m.id)){
+   const v=el.querySelector('video');v.pause();v.removeAttribute('src');v.hidden=true;
+   URL.revokeObjectURL(rec.urls.get(m.id));rec.urls.delete(m.id);
+  }
+ }
+}
+$('clips').onclick=async e=>{
+ const b=e.target.closest('[data-action]');if(!b)return;
+ const el=b.closest('.clip'),id=el.dataset.id,m=rec.meta.find(r=>r.id===id);if(!m)return;
+ const action=b.dataset.action;
+ if(action==='meta')return downloadBlob(jsonBlob(metaJSON(m)),fileBase(m)+'.json');
+ if(action==='remove')return confirmAction('移除第 '+m.segmentIndex+' 段？','本机视频和对应清单将无法找回，已上传的云端文件不受影响。','确认移除',async()=>{
+  try{if(rec.pending===id)return;await videoStore.patch(id,{deletedAt:stamp(Date.now())},true);rec.emergency.delete(id);await reloadLibrary();space()}
+  catch{notify('移除失败，录像仍保留。')}
+ },true);
+ try{
+  const blob=await getClip(id);if(!blob)throw Error();
+  if(action==='file')return downloadBlob(blob,m.name);
+  const v=el.querySelector('video');
+  if(!v.hidden){v.pause();v.hidden=true;b.textContent='回放';return}
+  if(!rec.urls.has(id))rec.urls.set(id,URL.createObjectURL(blob));
+  v.src=rec.urls.get(id);v.hidden=false;b.textContent='收起';await v.play().catch(()=>{});
+ }catch{notify('无法读取文件，请刷新录像库后重试。')}
 };
-$('uploadEnabled').onchange=e=>$('endpointFields').hidden=!e.target.checked;
-$('switchCamera').onclick=()=>{rec.facing=rec.facing==='environment'?'user':'environment';openCamera()};
-$('closeCamera').onclick=()=>stopCamera();
-$('clearClips').onclick=()=>confirmAction('移除本页全部录像？','尚未下载或上传的录像将无法找回。','确认移除',()=>rec.clips.slice().forEach(c=>{if(!c.el.querySelector('[data-remove]').disabled)removeClip(c)}),true);
+$('manifest').onclick=()=>{
+ const items=sessionVideos(rec.library).sort((a,b)=>a.segmentIndex-b.segmentIndex);
+ const body={version:1,sessionId:rec.library,segments:items.map(metaJSON)};
+ downloadBlob(jsonBlob(body),rec.library+'_manifest.json');
+};
+$('library').onchange=e=>{rec.library=e.target.value;renderClips()};
+$('reloadClips').onclick=()=>{reloadLibrary();space()};
+
+// 仅向配置中指定的可信签名服务发送用户会话令牌。桶密钥始终留在服务器。
+const signAPI=vc.uploadBase?vc.uploadBase.replace(/\/$/,'')+'/api/upload-url':'';
+const canUpload=()=>!!(signAPI&&cloud.user&&!store.demo&&cloud.project?.url===CONFIG.supabase.url);
+let pumpTimer,worker=false;
+function uploadControls(){
+ const ready=canUpload(),files=rec.meta.filter(m=>!m.deletedAt&&m.state!=='sent'&&!rec.emergency.has(m.id));
+ if(!ready)rec.auto=false;
+ $('strategy').querySelectorAll('input').forEach(r=>{
+  r.checked=(r.value==='auto')===rec.auto;r.disabled=r.value==='auto'&&!ready;
+  r.parentElement.classList.toggle('chosen',r.checked);
+ });
+ $('serverNote').textContent=!signAPI?'未配置上传后台。视频会保存在本机，可下载到电脑离线分析。':
+  !ready?'请登录内置项目的账号后上传。':rec.auto?'新录制的每段都会排队。切回手动模式会暂停未开始的任务。':'请自行确认已连接 Wi-Fi。浏览器无法可靠识别当前网络。';
+ $('uploadAll').disabled=!ready||!files.length||!!rec.pending;
+ $('queueStatus').textContent=(rec.pending?'正在上传 · ':'')+'待传 '+files.length+' 段 · '+mb(files.reduce((s,r)=>s+r.size,0))+
+   (files.some(m=>m.state==='queued')?' · '+(navigator.onLine?'失败后会重试':'等待网络'):'');
+}
+function queueable(m){return canUpload()&&m.queuedFor===cloud.user.id&&!m.deletedAt&&m.state==='queued'}
+async function policy(auto){
+ rec.auto=auto;uploadControls();
+ if(!auto){
+  for(const m of rec.meta.filter(queueable)){
+   if(m.id!==rec.pending)await videoStore.patch(m.id,{state:'local',nextRetry:0,attempts:0,error:null,queuedFor:null});
+  }
+  await reloadLibrary();
+ }
+}
+$('strategy').onchange=async e=>{
+ if(e.target.value==='auto'){
+  uploadControls();confirmAction('每段录完立即上传？','新录像和区域清单将使用当前网络上传到私人存储桶，可能使用移动流量。刷新后新录制默认手动上传，已排队的任务保留。','开启',()=>policy(true));
+ }else policy(false).catch(()=>notify('暂停队列失败，请重试。'));
+};
+$('uploadAll').onclick=()=>{
+ if(!canUpload())return;
+ confirmAction('上传全部待传录像？','请确认已连接 Wi-Fi。将上传当前账号和本机未登录时的待传视频及区域清单，两份文件都成功后才移除本机视频。','确认上传',async()=>{
+  try{
+   for(const m of rec.meta.filter(m=>!m.deletedAt&&m.state!=='sent'&&!rec.emergency.has(m.id))){
+    await videoStore.patch(m.id,{state:'queued',queuedFor:cloud.user.id,attempts:0,nextRetry:0,error:null});
+   }
+   await reloadLibrary();pump();
+  }catch{notify('暂时无法加入队列，录像仍在本机。')}
+ });
+};
+async function transfer(m){
+ const blob=await videoStore.file(m.id);if(!blob||blob.size!==m.size)throw Error('文件不可用');
+ const extra=jsonBlob(metaJSON(m));
+ const token=await cloud.uploadToken(m.queuedFor);
+ const ctrl=new AbortController(),alarm=setTimeout(()=>ctrl.abort(),vc.timeoutMs);
+ try{
+  const options={signal:ctrl.signal,redirect:'error',credentials:'omit',referrerPolicy:'no-referrer'};
+  const response=await fetch(signAPI,{...options,method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
+   body:JSON.stringify({sessionId:m.sessionId,segmentIndex:m.segmentIndex,startedAt:m.startedAt,type:m.type,size:m.size,metadataSize:extra.size})});
+  if(!response.ok)throw Error('签名失败 '+response.status);
+  const signed=await response.json();
+  for(const [url,file] of [[signed.videoUrl,blob],[signed.metadataUrl,extra]]){
+   if(!queueable(m)||new URL(url).protocol!=='https:')throw Error('签名或账号变化');
+   const res=await fetch(url,{...options,method:'PUT',headers:{'Content-Type':file.type},body:file});
+   if(!res.ok)throw Error('上传失败 '+res.status);
+  }
+  await videoStore.patch(m.id,{state:'sent',uploadedAt:stamp(Date.now()),error:null,nextRetry:0},true);
+ }finally{clearTimeout(alarm)}
+}
+async function drainQueue(){
+ await reloadLibrary();
+ while(canUpload()&&navigator.onLine){
+  const items=rec.meta.filter(queueable).sort((a,b)=>a.nextRetry-b.nextRetry||a.startedAt-b.startedAt);
+  if(!items.length)break;
+  const m=items[0],delay=m.nextRetry-Date.now();
+  if(delay>0){pumpTimer=setTimeout(pump,Math.min(delay,vc.maxRetryMs));break}
+  rec.pending=m.id;renderClips();uploadControls();
+  try{await transfer(m);space()}
+  catch(e){
+   const n=m.attempts+1;
+   await videoStore.patch(m.id,{attempts:n,nextRetry:Date.now()+Math.min(vc.maxRetryMs,vc.retryMs*2**Math.min(n-1,8)),
+    error:/^[\u4e00-\u9fa5]/.test(e.message)?e.message:'请检查网络和跨域配置'});
+  }finally{rec.pending=null;await reloadLibrary()}
+ }
+}
+async function pump(){
+ if(worker||!canUpload()||!navigator.onLine||!rec.db)return;
+ worker=true;clearTimeout(pumpTimer);
+ try{
+  if(navigator.locks?.request)await navigator.locks.request('shot-upload',{ifAvailable:true},lock=>lock?drainQueue():undefined);
+  else await drainQueue();
+ }catch{videoNote('队列暂时不可用，视频仍在本机。');pumpTimer=setTimeout(pump,vc.retryMs)}
+ finally{worker=false;uploadControls()}
+}
+function videoAccountChange(){
+ if(recBusy())stopCamera('资料库发生变化，已停止录制。');
+ rec.auto=false;rec.sid=null;rec.library=null;rec.elapsed=0;rec.meta=[];rec.events=[];
+ clearPlayers();renderClips();reloadLibrary().then(pump);
+}
+async function initRecorder(){
+ $('videoZone').innerHTML=CONFIG.zones.map(z=>'<option value="'+z.id+'">'+z.name+'</option>').join('');
+ $('videoZone').onchange=e=>videoZone(e.target.value);
+ $('cameraBtn').onclick=()=>{
+  if(rec.active)return stopCamera();
+  if(rec.resume)return resumeVideo();
+  if(rec.stream)return startVideo();
+  openCamera();
+ };
+ $('closeCamera').onclick=()=>stopCamera('已关闭摄像头。');
+ try{rec.first=!localStorage.getItem(CONFIG.key+'.tripod')}catch{}
+ if(!mediaOK)videoNote('摄像头需要 HTTPS 和兼容的浏览器，本机录像库仍可查看。');
+ await Promise.all([reloadLibrary(),space()]);rec.ready=true;pump();
+}
+function videoPage(){
+ if(ui.page!=='video')return;
+ if(rec.first){
+  rec.first=false;
+  dialog('开始拍摄前','<p>请把手机固定在三脚架上，确保画面同时看得到篮筐和投篮的人。开拍后请勿移动或旋转手机。</p><p class="insight">户外连续录像会发热、耗电，建议接充电宝、避免暴晒。每 5 分钟约 75 MB，请留足空间并保持页面在前台。</p><div class="actions"><button class="btn primary" id="tripodOK">知道了</button></div>');
+  $('tripodOK').onclick=()=>{try{localStorage.setItem(CONFIG.key+'.tripod','1')}catch{}closeDialog()};
+ }
+ if(rec.stream)$('preview').play().catch(()=>{});
+ reloadLibrary();space();
+}
 document.addEventListener('visibilitychange',()=>{
- if(document.hidden&&rec.stream)stopCamera('页面进入后台，摄像头已关闭。');
- if(!document.hidden){tick();if(ui.page==='history')renderHistory()}
+ if(document.hidden)interruptVideo('页面进入后台或锁屏');
+ else{resumeVideo();wake();space();pump();tick();if(ui.page==='history')renderHistory()}
 });
-window.addEventListener('pagehide',()=>stopCamera());
+window.addEventListener('pagehide',()=>interruptVideo('页面离开'));
+window.addEventListener('pageshow',()=>{if(!document.hidden)resumeVideo()});
+window.addEventListener('online',pump);
+window.addEventListener('offline',uploadControls);
 window.addEventListener('beforeunload',e=>{
- if(rec.active||rec.pending||rec.clips.some(c=>!c.uploaded)){e.preventDefault();e.returnValue=''}
+ if(rec.active||rec.finalizing||rec.emergency.size){e.preventDefault();e.returnValue=''}
 });
+setInterval(()=>{if(rec.active||ui.page==='video')space();if(!document.hidden&&rec.meta.some(queueable))pump()},30000);
 
 /* 全局事件与首次渲染。没有训练记录时不自动创建会话。 */
 function render(){
@@ -1820,7 +2233,7 @@ function render(){
  showCamera();
 }
 function go(page){
- ui.page=page;render();window.scrollTo(0,0);
+ ui.page=page;render();window.scrollTo(0,0);if(page==='video')videoPage();
 }
 document.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;
@@ -1841,12 +2254,7 @@ window.addEventListener('storage',e=>{
 $('navigation').innerHTML=nav.map(([id,i,name])=>'<button data-go="'+id+'">'+icon(i)+name+'</button>').join('');
 document.querySelectorAll('[data-icon]').forEach(el=>el.insertAdjacentHTML('afterbegin',icon(el.dataset.icon)));
 document.querySelectorAll('.legend').forEach(el=>el.innerHTML=legend());
-$('segments').innerHTML=CONFIG.video.segments.map(t=>'<option value="'+t+'">'+(t<60?t+' 秒':t/60+' 分钟')+'</option>').join('');
-$('segments').value=CONFIG.video.initialSegment;
-$('videoLimit').textContent='录像默认不上传。临时容量约 '+CONFIG.video.maxMB+' 兆字节，接近上限会自动停止。刷新或退出后本页录像会丢失，请及时下载。分段切换可能有短暂间隔。';
-$('clips').innerHTML='<div id="noClips" class="empty">录制完成的片段会出现在这里</div>';
-if(!mediaOK)videoNote('本地文件或浏览器环境可能限制摄像头。请从 HTTPS 网站打开并允许摄像头访问。手动记录不受影响。');
-applyTheme();showClips();render();setInterval(tick,1000);
+applyTheme();initRecorder();render();setInterval(tick,1000);
 startCloud();setInterval(backupNotice,60000);
 </script>
 </body>
