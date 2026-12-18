@@ -1,0 +1,51 @@
+{
+  "name": "投篮热区追踪器",
+  "short_name": "投篮热区",
+  "description": "在球场边记录每一组投篮，查看热区、训练趋势和分段录像。",
+  "lang": "zh-CN",
+  "dir": "ltr",
+  "id": "./",
+  "scope": "./",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0b1424",
+  "theme_color": "#0b1424",
+  "categories": [
+    "sports",
+    "fitness"
+  ],
+  "icons": [
+    {
+      "src": "./icons/192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "数据分析",
+      "url": "./#analysis"
+    },
+    {
+      "name": "训练历史",
+      "url": "./#history"
+    },
+    {
+      "name": "录像模式",
+      "url": "./#video"
+    }
+  ]
+}

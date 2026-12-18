@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+<defs>
+<linearGradient id="citrus" x1="0" y1="0" x2=".78" y2="1"><stop stop-color="#ffae54"/><stop offset=".59" stop-color="#ff722c"/><stop offset="1" stop-color="#fe501d"/></linearGradient>
+<clipPath id="peel"><circle cx="64" cy="63" r="44"/></clipPath>
+</defs>
+<rect width="128" height="128" rx="28" fill="#0b1424"/><g transform="rotate(-21 64 64)">
+ <ellipse cx="64" cy="70" rx="59" ry="15" fill="none" stroke="#fff9ee" stroke-width="6"/>
+ <circle cx="64" cy="63" r="47" fill="#0b1424"/>
+ <circle cx="64" cy="63" r="44" fill="url(#citrus)"/>
+ <g clip-path="url(#peel)" stroke="#0b1424" stroke-width="5.3" fill="none"><path d="M60 14Q75 64 53 112M14 58Q60 44 116 59M30 28C60 44 49 84 16 87M105 27C73 33 74 79 111 89"/></g>
+ <path d="M12 76C28 88 96 88 116 76" stroke="#0b1424" stroke-width="12" fill="none"/>
+ <path d="M5 70C5 90 123 90 123 70" stroke="#fff9ee" stroke-width="6" fill="none"/>
+</g></svg>

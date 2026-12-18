@@ -5,8 +5,17 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#080f1b">
+<meta name="theme-color" content="#0b1424">
 <title>投篮热区追踪器</title>
+<meta name="app-version" content="5.0.0">
+<meta name="description" content="记下每一组投篮，查看半场热区、命中率和训练趋势。支持离线记分与分段录像。">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="投篮热区">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icons/ball.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" sizes="180x180" href="./icons/180.png">
 <script>
 'use strict';
 // 可调参数集中在这里。分区坐标均以面向篮筐的 600 × 400 半场为准，id 用作稳定的存储键。
@@ -23,6 +32,11 @@ function takeLoginReturn(){
 }
 const loginReturn=takeLoginReturn();
 const CONFIG = {
+  // 与 sw.js 发布版本、清单路径及二维码保持一致。默认不设置训练目标。
+  release:'5.0.0', checkEvery:60*60*1000, privacyDate:'2026 年 12 月 18 日',
+  maxGoal:9999, quickGoals:[50,100,200],publicSite:'https://dennis-sosa.github.io/shot-heatmap/',
+  chartIntegrity:'sha384-jb8JQMbMoBUzgWatfe6COACi2ljcDdZQ2OxczGA3bGNeWe+6DChMTBJemed7ZnvJ',
+  localQR:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAR8AAAEfCAAAAABdPJ2RAAAEtUlEQVR4nO3YwXbbOhAEUf//TzsrLqhDlWoAOk6k6p3FAaZx3ybnfX0XytdvF/jHkw8nH04+nHw4+XDy4eTDyYeTDycfTj6cfDj5cPLh5MPJh5MPJx9OPpx8OPlw8uHkw8mHkw8nHw76fE1Dt9Bfl7eMr761dT58dT58dT58dT58dT58dT589cCHRu6ZJMLzj+Kdt7bOJ5+d1vnks9M6n3x2Wg98xp38W+iyy5HV46J1Pvnkk08++eQjNgkmsXbwpHzyyScfOpfP4y355HODj9gnrh7z5nNz62NE9N3clE8+O5vyyWdn06f4+En/l49nWm19PbJ5/nIyH57Mhyfz4cl8eDIfnvwwH5/Lvb/017h1Ptw6H26dD7fOh1vnw63z4dZzn3viX3b+0T9JvHO5/E9c+rAiH16RD6/Ih1fkwyvy4RVv6yPKXNYWP64+frxvTnLejh/zyYeTDycfTj6cfDgDn/GTRO3Vv8Q+4WNG/Pl8+Hw+fD4fPp8Pn8+Hz+cziegk1tOdq4vGk1jJt6e35MNvyYffkg+/JR9+Sz78ls/02XyuyKart1stn8+LDWL9uPZgfT68Ph9enw+vz4fXv4MPrbin4eY3X0Lc+bABP+aTDycfTj6cfDj5cOb/9+Gymj8nLvN3+qv98YdJ+uif5M+Jy/LJ5+k5cVk++Tw9Jy7L5018RG0aEUVp7fjHyy4U00UUzYeL5sNF8+Gi+XDRfLhoPgtFaYWoTZeJv+4Zobcfk/gxn3w4+XDy4eTDyYez/O+fy29i73iEFq1S5JNPPq8X5ZPPq5F8eOS/8VldPygDk7cy5ZNPPtAlH+6SD3fJh7v8Uz6rP9LLxL7xpHi173IcELet/jjulE8+O53yyWenUz7v5SOq0fqfuIV+9Lw++XDy4eTDyYeTDycfzuARXzp0Gb1lfNnl8cHjXx/IJx/5vusRfz6fSYt88vnOZ8tndYWXXEUTa6mumDwOrMKcF4oWPv4WWkt1xeRxYBXmvFC08PG30FqqKyaPA6sw54WihY+/hdZSXTF5HFiFOS8ULXz8LbSW6orJ48AqzHmhaOHjb6G1VFdMHgdWYc4LRQsffwutpbpi8jggHk/txVvo6su/xIbxpHjDdU/8mE8++bz6EQnwYz755PPqRySgj/R4f8CPbF7tCX3y4eTDyYeTDycfTj4cU4ZW0Du9D/0XoG/jy8bJh5MPJx9OPpx8OPlwlg/ipXuulyNjNFpEzR5G9KMHyYeTDycfTj6cfDif4nPZgiIuo2r3vFNIirrHcfGkfPhJ+fCT8uEn5cNPyoeflI96kp+kMv5OH+E6/naMrO6lyXx4Mh+ezIcn8+HJfHjyM31WX72q7H+8bCbq5pPP02b55CN/zCefp5Nv6EPrx0X9ZbTB73u4DD/mkw8nH04+nHw4+XD+wr9/VquNK/kDg9arZfLJ5zuffPLJx1XyBwatfZnNSXKliEWb5tgaP+aTDycfTj6cfDj5cAZP8m9Z7UvnBJr/5gvm86KS6JsP982H++bDffPhvvmUZ8mHkw8nH04+nHw4+XDy4eTDyYeTDycfTj6cfDj5cPLh5MPJh5MPJx9OPpx8OPlw8uHkw8mHkw8nH84fjcHVP3rL9QMAAAAASUVORK5CYII=',
   key:'shotTracker.v1', schema:1, chartUrl:'https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js',
   backupDays:7, maxTagLength:120,
   // 仅填 Supabase 项目 URL 与公开的 Publishable Key 或旧版 anon key。
@@ -479,7 +493,7 @@ h1{font-size:21px}
 :root{--bg:#edf0f4;--ink:#101925;--sub:#586577;--dim:#657387;--line:#dfe5ed;--soft:#f0f3f7;--border:#cfd7e0;--accent:#ff622d;--orange:#c93e0b;--wash:#ffede5;--safe:#087550;--rad:18px;--shadow:0 2px 3px #0b203704,0 7px 22px #0b203705;--digits:"Avenir Next Condensed","DIN Condensed","Arial Narrow",Arial,sans-serif;--track:#101b2d}
 :root[data-mode="dark"]{--bg:#080e17;--card:#121c2b;--ink:#f5f8ff;--soft:#1d293a;--sub:#b1bfd2;--dim:#98abc5;--border:#37445b;--line:#273346;--wash:#392521;--orange:#ff8855;--safe:#54e8b9}
 body{font-variant-numeric:tabular-nums;background:var(--bg)}
-.topbar{background:#080f1b;color:#fff;border:0;position:relative;z-index:22}
+.topbar{background:#0b1424;color:#fff;border:0;position:relative;z-index:22}
 .brand{font-size:21px;font-style:italic;letter-spacing:-.6px;font-weight:900;gap:11px}
 .logo{width:53px;height:39px}
 .bar{height:70px}
@@ -747,19 +761,208 @@ h2 .icon,.videoHead .icon{color:var(--orange)}
  .brand{font-size:17px;gap:5px}.logo{width:37px}.utilities .round{width:40px}
 }
 @media(max-width:345px){.logo{width:32px}.brand{font-size:16px}.utilities{margin-right:-7px}#account.signed:before{display:none}}
+/* 移动端应用外观与个人中心 */
+:root{--night:#0b1424;--digits:"Helvetica Neue",Arial,"PingFang SC",sans-serif;--rad:20px;--navy:#132845}
+:root:not([data-mode=dark]){--bg:#f2f4f8;--line:#e2e7ee;--ink:#111f33;--soft:#f1f4f8}
+:root[data-mode=dark]{--bg:#090f1a;--card:#131f30;--soft:#1b2a40;--line:#243247}
+body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #f87a42;outline-offset:2px}
+.topbar{background:var(--night)}
+.brand{font-size:20px;gap:9px;font-weight:850;letter-spacing:.4px;font-style:normal;white-space:nowrap}
+.brand .logo{width:44px;height:44px}
+ .banner .dayGoal b,.banner .dayGoal span,.status{font-weight:550}
+ .stat b,.career b,.summary b{font-feature-settings:"tnum" 1}
+ .stat:first-child b{font-stretch:normal}
+ nav button[data-go=me].hasUpdate:before{content:"";position:absolute;width:8px;height:8px;background:var(--accent);border-radius:50%;top:6px;right:21%}
+
+.brand small{font:inherit;font-size:.83em;color:#b7c6d9;margin-left:-5px}
+#account{border:1px solid #ffffff20;border-radius:30px;background:#ffffff0d}
+#account.signed{padding-inline:14px}
+.bar .round{width:44px;height:44px}
+.banner{align-items:center;background:linear-gradient(107deg,#101f35,#1b3455 70%,#0e1b2f)}
+.banner .art{filter:saturate(.93)}
+.banner h2:before,.pagetop h1:before{display:none}
+.banner h2{letter-spacing:.3px}
+.stats .stat b{font-variant-numeric:tabular-nums;font-weight:700;font-family:var(--digits)}
+.stat:first-child b{color:#ff914f}
+.stats{margin-top:18px}
+.stats .stat span{font-weight:500;color:#c4d2e4}
+.stats .stat em{font-size:.66em}
+.stats .stat b,.summary b,.career b{letter-spacing:-.035em}
+.stat i{font-size:.75em}
+.banner .dayGoal{margin:9px 0 -9px}
+.dayGoal{width:100%;min-height:44px;gap:9px;justify-content:flex-start;text-align:left;white-space:nowrap;font-size:13px;letter-spacing:.1px;color:#cfe0f6}
+.dayGoal b{font-weight:650;color:#f3f7fe}
+.dayGoal .icon{width:17px;height:17px;color:#ff8b4b}
+.dayGoal .icon:last-child{color:#b6c4d7;width:15px;margin-left:-6px}
+.meter{flex:1;background:#e2eeff32;height:5px;border-radius:10px;overflow:hidden;min-width:8px}
+.meter i{display:block;height:100%;background:#ff8745;border-radius:inherit;transition:width .32s ease-out}
+.dayGoal:disabled{opacity:.9}
+.personalGrid{display:grid;grid-template-columns:1fr 1fr;gap:var(--gap)}
+.personalGrid>*{min-width:0}
+.playerCard,.appPreview{background:radial-gradient(ellipse at top right,#244873 0%,transparent 70%),linear-gradient(112deg,#0a1628,#142944);border-radius:var(--rad);color:white}
+.playerCard{padding:22px 24px 12px;position:relative;overflow:hidden;isolation:isolate}
+.playerCard:after{content:"";position:absolute;z-index:-1;right:-70px;top:-125px;width:230px;height:230px;border-radius:50%;border:2px solid #e3ecff13;box-shadow:0 0 0 28px #e3ecff08,0 0 0 60px #e3ecff08}
+.playerLine,.appPreview{display:flex;align-items:center;gap:14px}
+.playerNum{background:#ff803c;border-radius:18px;display:grid;place-items:center;color:#0c1a2c;font:800 26px var(--digits);width:56px;height:56px;flex:none;transform:rotate(-4deg)}
+.playerNum .icon{width:29px;height:29px}
+.playerLine h2{font-size:21px;overflow-wrap:anywhere}
+.playerLine p,.appPreview p{font-size:13px;color:#c7d5eb;margin-top:3px}
+.playerLine button{color:white;background:#ffffff13}
+.career{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;margin:22px 0 4px;border-bottom:1px solid #ffffff23;padding-bottom:18px}
+.career>div+div{border-left:1px solid #ffffff23}
+.career b{font:750 26px var(--digits);display:block;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.career span{color:#bfcee4;font-size:12px}
+.career>div:last-child b{color:#ff965a}
+.accountCard{display:grid;gap:12px}
+.accountCard .note{word-break:break-all}
+.rolePill{background:var(--wash);color:var(--orange);padding:5px 10px;border-radius:20px;font-size:12px;font-weight:700}
+#meStatus{margin-top:-6px}
+.itemGroup{padding:0 20px;overflow:hidden}
+.itemLink{width:100%;min-height:81px;padding:14px 0;justify-content:flex-start;gap:14px;text-align:left;border-radius:0}
+.itemLink+.itemLink{border-top:1px solid var(--line)}
+.itemLink b,.itemLink span span{display:block}
+.itemLink b{font-size:16px;font-weight:670}
+.itemLink span span{font-size:13px;color:var(--sub);margin-top:4px;font-weight:400}
+.itemLink>.icon{width:40px;height:40px;background:var(--soft);color:var(--ink);padding:9px;border-radius:12px}
+.itemLink:first-child>.icon{color:var(--orange);background:var(--wash)}
+.itemLink:after{content:"";width:7px;height:7px;transform:rotate(45deg);border:solid var(--dim);border-width:1.8px 1.8px 0 0;margin-right:5px}
+.releaseBtn{min-height:44px;color:var(--sub);font-size:14px;margin:-7px 0 0}
+.legal,.profileForm,.shareBox{display:grid;gap:14px;font-size:15px;line-height:1.65;overflow-wrap:anywhere;grid-template-columns:minmax(0,1fr)}
+.profileForm label,.legal label{font-weight:650;font-size:14px;display:grid;gap:7px;min-width:0}
+.profileForm input,.profileForm select,.legal input,.shareBox input{width:100%;min-width:0;font-size:16px;min-height:50px;font-weight:450}
+.profileForm .dataButtons,.shareBox .dataButtons,.legal .dataButtons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:0}
+.goalChips{display:flex;gap:6px}
+.goalChips button{flex:1;font-size:13px;min-height:44px;background:var(--soft);border-radius:12px}
+.goalChips button.active{color:var(--orange);background:var(--wash);box-shadow:inset 0 0 0 1px var(--accent)}
+.legal h3{margin-bottom:-11px}
+.legal ol{margin:0;padding-left:24px}
+.legal li+li{margin-top:7px}
+.legal .appPreview{padding:16px;line-height:1.35;font-size:17px}
+.appPreview .logo{width:50px;height:50px}
+.statusBox,.noticeText{background:var(--soft);border-radius:15px;padding:13px 15px}
+.statusBox b{font-size:15px}
+.statusBox .note{margin-top:6px}
+.shareBox{text-align:center}
+.shareBox b{font-size:19px}
+.shareBox p{margin-top:-12px}
+.qrPic{width:min(100%,287px);height:auto;aspect-ratio:1;justify-self:center;border-radius:16px}
+#offlineLine{padding:8px max(16px,env(safe-area-inset-left));background:#ffe6d5;color:#73320d;text-align:center;font-size:13px;font-weight:600}
+#splash{display:none}
+@media(display-mode:standalone){
+ #splash{position:fixed;display:flex;flex-direction:column;gap:22px;align-items:center;justify-content:center;background:#0b1424;color:#fff;font-size:23px;letter-spacing:1px;font-weight:800;inset:0;z-index:200;pointer-events:none;animation:launch .45s ease forwards}
+ #splash .logo{width:104px;height:104px}
+ @keyframes launch{0%,50%{opacity:1}100%{opacity:0;visibility:hidden}}
+}
+@media(prefers-reduced-motion:reduce){#splash{display:none}}
+@media(min-width:801px){
+ #dayGoal{max-width:440px}
+ nav{gap:clamp(18px,2.75vw,38px)}
+ .itemGroup{padding:0 22px}
+ .stats .stat:not(:first-child){padding-inline:clamp(12px,2.3vw,32px)}
+ .banner .sessionBtns{margin-left:2vw}
+}
+@media(min-width:801px) and (max-width:1050px){
+ nav button{gap:5px;font-size:14px}
+ .brand small{display:none}
+ .banner .art{opacity:.5}
+ .banner>div:not(.sessionBtns){min-width:0}
+ .stats .stat:not(:first-child){padding-inline:12px}
+}
+@media(max-width:800px){
+ :root{--nav:66px;--gap:13px;--rad:18px}
+ .personalGrid{display:flex;flex-direction:column}
+ .playerCard{padding:17px 17px 7px}
+ .playerLine{gap:12px}.playerNum{width:48px;height:48px;border-radius:15px;font-size:22px}
+ .playerLine h2{font-size:19px}
+ .career{margin:19px 0 3px;padding-bottom:14px}
+ .career b{font-size:24px}
+ .itemGroup{padding:0 16px}
+ .itemLink{min-height:73px;padding:11px 0}
+ .itemLink b{font-size:15px}
+ .topbar{border:0}
+ .brand{font-size:18px;gap:6px}
+ .brand small{font-size:15px;margin-left:-3px}
+ .brand .logo{width:37px;height:37px}
+ .utilities{margin-right:-5px}
+ nav{background:var(--card);border-top:1px solid var(--line);box-shadow:none;padding-inline:6px}
+ nav button{font-size:12px;color:var(--sub);font-weight:520;gap:4px}
+ nav button.active{color:var(--orange)}
+ nav button.active .icon{stroke-width:2.3}
+ nav button.active:after{width:23px;background:var(--accent);border-radius:0 0 3px 3px}
+ .banner{display:block;padding:8px 19px 5px;background:linear-gradient(115deg,#0b1424 9%,#1d3657);margin:-12px -13px 0}
+ .banner h2{font-weight:700;font-size:16px}
+ .banner .art{height:110%;top:-14%;right:-30px;opacity:.9}
+ .banner:after{background:linear-gradient(90deg,#0b1424 6%,#0c1729b8 41%,#12223b14 100%),linear-gradient(0deg,#0a162aff 0%,#07162bb0 43%,transparent 93%)}
+ .sessionBtns{right:17px;top:8px}
+ .sessionBtns button,.sessionBtns .finish{border-radius:14px}
+ .stats{margin-top:14px;margin-bottom:2px}
+ .stats .stat b{font-size:clamp(24px,6.9vw,35px)}
+ .stats{grid-template-columns:1.05fr 1.26fr .86fr 1.06fr}
+ .stats .stat+.stat{padding-left:10px}
+ .stats .stat i{margin:0 .1em}
+ .stats .stat:last-child{padding-left:4px}
+ .stats .stat:nth-child(3){align-items:center;padding-left:0}
+ .stat:first-child{padding-left:0}
+ .banner .dayGoal{margin:7px 0 0;border-top:1px solid #c9dfff21;border-radius:0}
+ .stats.dense .stat b{font-size:clamp(15px,4.9vw,26px)}
+ .stats .stat b.fit{font-size:clamp(14px,4.3vw,24px)}
+ .segmented button{min-height:36px}
+ .mapCard{padding-top:10px}
+ .dialog{max-height:calc(100dvh - env(safe-area-inset-top) - 10px)}
+ .bar{height:56px}
+}
+@media(max-width:375px){
+ .brand small{display:none}.brand{font-size:17px}
+ .banner{padding-inline:13px}.sessionBtns{right:12px}
+ .sessionBtns button,.sessionBtns .finish{padding:0 10px}
+ .stats .stat+.stat{padding-left:7px}
+ .stat span{font-size:11px}
+ .dayGoal{font-size:12px;gap:6px}
+ .itemLink span span{font-size:12px}.goalChips button{font-size:12px}
+ .playerCard{padding-inline:13px}
+}
+@media(max-width:345px){.banner h2{font-size:14px}.banner .status{font-size:10px;padding:3px 4px}.stats .stat b{font-size:20px}.stats .stat:first-child b{font-size:19px}.stats .stat:last-child{padding:0}.stats .stat:nth-child(3){padding:0}.stat span{font-size:10.5px}}
+@media(orientation:landscape) and (max-height:540px){.wrap{max-width:none;padding-inline:max(18px,env(safe-area-inset-left),env(safe-area-inset-right))}.bar{padding-top:env(safe-area-inset-top)}}
 </style>
 </head>
 <body>
+<div id="splash" aria-hidden="true"><svg class="logo" aria-hidden="true" viewBox="0 0 128 128">
+<defs>
+<linearGradient id="citrusLaunch" x1="0" y1="0" x2=".78" y2="1"><stop stop-color="#ffae54"/><stop offset=".59" stop-color="#ff722c"/><stop offset="1" stop-color="#fe501d"/></linearGradient>
+<clipPath id="peelLaunch"><circle cx="64" cy="63" r="44"/></clipPath>
+</defs>
+<g transform="rotate(-21 64 64)">
+ <ellipse cx="64" cy="70" rx="59" ry="15" fill="none" stroke="#fff9ee" stroke-width="6"/>
+ <circle cx="64" cy="63" r="47" fill="#0b1424"/>
+ <circle cx="64" cy="63" r="44" fill="url(#citrusLaunch)"/>
+ <g clip-path="url(#peelLaunch)" stroke="#0b1424" stroke-width="5.3" fill="none"><path d="M60 14Q75 64 53 112M14 58Q60 44 116 59M30 28C60 44 49 84 16 87M105 27C73 33 74 79 111 89"/></g>
+ <path d="M12 76C28 88 96 88 116 76" stroke="#0b1424" stroke-width="12" fill="none"/>
+ <path d="M5 70C5 90 123 90 123 70" stroke="#fff9ee" stroke-width="6" fill="none"/>
+</g></svg><span>投篮热区</span></div>
 <header class="topbar">
  <div class="bar wrap">
   <div class="brand">
-   <svg class="logo" viewBox="0 0 66 44" aria-hidden="true"><g fill="#ff6830"><path d="M1 15h26l-4 5H0zM8 7h25l-4 5H6zM7 23h16l-1 5H5zM12 31h14v5H10z"/><circle cx="43" cy="22" r="20.5"/></g><g transform="rotate(26 43 22)" stroke="#080f1b" stroke-width="2.7" fill="none"><path d="M22 22h43M43 1v42M28 6q18 16 0 32M58 6Q40 22 58 38"/></g></svg>
-   投篮热区追踪器
+   <svg class="logo" aria-hidden="true" viewBox="0 0 128 128">
+<defs>
+<linearGradient id="citrus" x1="0" y1="0" x2=".78" y2="1"><stop stop-color="#ffae54"/><stop offset=".59" stop-color="#ff722c"/><stop offset="1" stop-color="#fe501d"/></linearGradient>
+<clipPath id="peel"><circle cx="64" cy="63" r="44"/></clipPath>
+</defs>
+<g transform="rotate(-21 64 64)">
+ <ellipse cx="64" cy="70" rx="59" ry="15" fill="none" stroke="#fff9ee" stroke-width="6"/>
+ <circle cx="64" cy="63" r="47" fill="#0b1424"/>
+ <circle cx="64" cy="63" r="44" fill="url(#citrus)"/>
+ <g clip-path="url(#peel)" stroke="#0b1424" stroke-width="5.3" fill="none"><path d="M60 14Q75 64 53 112M14 58Q60 44 116 59M30 28C60 44 49 84 16 87M105 27C73 33 74 79 111 89"/></g>
+ <path d="M12 76C28 88 96 88 116 76" stroke="#0b1424" stroke-width="12" fill="none"/>
+ <path d="M5 70C5 90 123 90 123 70" stroke="#fff9ee" stroke-width="6" fill="none"/>
+</g></svg>
+   <span>投篮热区</span><small>追踪器</small>
   </div>
   <nav aria-label="主导航" id="navigation"></nav>
   <div class="utilities"><button id="account" data-icon="player" aria-label="登录或注册"><span id="accountText">登录</span></button><button class="round" id="mode" aria-label="切换深色模式"></button><i class="rule"></i><button class="round" id="settings" aria-label="设置" title="设置" data-icon="settings"></button></div>
  </div>
 </header>
+<div id="offlineLine" role="status" hidden></div>
 <main class="wrap">
  <div id="warning" class="busybar" role="alert" hidden></div>
  <div id="demoBar" class="busybar" hidden>示例模式 · 与个人记录分开保存<button class="textbtn" id="leaveDemo">返回个人数据</button></div>
@@ -803,6 +1006,7 @@ h2 .icon,.videoHead .icon{color:var(--orange)}
      <div class="stat"><b id="liveGroups">0</b><span>完成组数</span></div>
      <div class="stat"><b id="clock">00:00</b><span data-icon="clock">训练时长</span></div>
     </div>
+    <button class="dayGoal" id="dayGoal"></button>
    </div>
    <div class="actions sessionBtns" id="sessionBtns"></div>
   </div>
@@ -892,6 +1096,37 @@ h2 .icon,.videoHead .icon{color:var(--orange)}
    <div class="between libraryTools"><select id="library" aria-label="选择录像场次"></select><button class="textbtn" id="reloadClips" data-icon="flip">刷新</button></div>
    <div id="eventsLog" class="note"></div><div id="clips"></div>
   </article>
+ </section>
+ <section id="me" class="stack" hidden>
+  <div class="pagetop"><h1>我的</h1><button class="textbtn" data-settings data-icon="settings">设置</button></div>
+  <div class="personalGrid">
+   <div class="stack">
+    <article class="playerCard">
+     <div class="playerLine">
+      <div class="playerNum" id="playerNum"></div>
+      <div class="grow"><h2 id="athleteName"></h2><p id="athleteSub"></p></div>
+      <button class="round" aria-label="编辑运动员档案" data-icon="edit" id="editAthlete"></button>
+     </div>
+     <div class="career" id="career"></div>
+     <button class="dayGoal" id="myGoal"></button>
+    </article>
+    <article class="card accountCard">
+     <div class="between"><h2 data-icon="player">账号与同步</h2><span class="rolePill" id="rolePill"></span></div>
+     <p class="note" id="meStatus" role="status"></p>
+     <div class="accountHealth"><div><span>训练记录</span><b id="meData"></b></div><div><span>录像上传</span><b id="meVideo"></b></div></div>
+     <button class="btn full" id="manageMe"></button>
+    </article>
+   </div>
+   <div class="stack">
+    <article class="card itemGroup">
+     <button class="itemLink" data-icon="mobile" id="installEntry"><span class="grow"><b id="installLabel">添加到主屏幕</b><span id="readyHint"></span></span></button>
+     <button class="itemLink" data-icon="share" id="shareEntry"><span class="grow"><b>分享追踪器</b><span>发送固定网址或出示二维码</span></span></button>
+     <button class="itemLink" data-icon="download" data-settings><span class="grow"><b>数据与外观</b><span>备份、导入、示例和深色模式</span></span></button>
+     <button class="itemLink" data-icon="privacy" id="privacyEntry"><span class="grow"><b>隐私与账号</b><span id="privacyHint">数据说明与注销申请</span></span></button>
+    </article>
+    <button id="versionCheck" class="releaseBtn"></button>
+   </div>
+  </div>
  </section>
 </main>
 <div class="overlay" id="overlay" hidden><div role="dialog" aria-modal="true" aria-labelledby="dialogTitle" class="dialog" id="dialog" tabindex="-1"></div></div>
@@ -1252,10 +1487,60 @@ function createStore(getStorage, cfg) {
   refresh(){if(storage)try{read()}catch{locked=true;problem='本机记录读取失败，已暂停写入。请在设置中检查备份。'}}
  };
 }
+
+// 档案仅记录本人填写的运动偏好。权限始终由数据库与上传服务判定。
+function createAthleteStore(getStorage,cfg){
+ const hands=['左手','右手','双手'];
+ const clean=v=>({
+  name:typeof v?.name==='string'?v.name.trim().slice(0,18):'',
+  jersey:/^\d{1,2}$/.test(v?.jersey??'')?String(v.jersey):'',
+  hand:hands.includes(v?.hand)?v.hand:'',
+  goal:Number.isInteger(v?.goal)&&v.goal>0&&v.goal<=cfg.maxGoal?v.goal:0,
+  updatedAt:typeof v?.updatedAt==='string'&&Number.isFinite(Date.parse(v.updatedAt))?v.updatedAt:''
+ });
+ const metadata='shot_tracker_profile',closeKey='shot_tracker_closure';
+ function read(key){
+  try{const record=JSON.parse(getStorage().getItem(key+'.athlete'));return {value:clean(record?.value),dirty:record?.dirty===true}}catch{return {value:clean(null),dirty:false}}
+ }
+ function put(key,value,dirty){
+  try{getStorage().setItem(key+'.athlete',JSON.stringify({value,dirty}))}
+  catch{throw Error('档案未保存。请检查设备的存储空间和网站权限。')}
+ }
+ function edit(key,values){
+  const v=clean({...values,updatedAt:new Date().toISOString()});put(key,v,key!==cfg.key);return v;
+ }
+ function matches(key,id){return !!id&&key.startsWith(cfg.key+'.account.')&&key.endsWith('.'+id)}
+ // 合并离线编辑，不把过时的网络响应写回另一账号。
+ function accept(key,user){
+  if(!matches(key,user?.id))return;
+  const incoming=clean(user.user_metadata?.[metadata]),local=read(key);
+  if(!incoming.updatedAt)return;
+  if(Date.parse(incoming.updatedAt)>=(Date.parse(local.value.updatedAt)||0))put(key,incoming,false);
+ }
+ function summary(rows,now=Date.now()){
+  const date=localDate(now),unique=new Set();
+  let made=0,attempted=0,today=0;
+  for(const r of rows){
+   const day=localDate(r.recordedAt);unique.add(day);
+   made+=r.made;attempted+=r.attempted;
+   if(day===date)today+=r.attempted;
+  }
+  return {today,made,attempted,days:unique.size,rate:attempted?made*100/attempted:null};
+ }
+ function request(user){
+  const v=user?.user_metadata?.[closeKey];
+  return v?.status==='requested'&&Number.isFinite(Date.parse(v.requestedAt))?v.requestedAt:null;
+ }
+ return {metadata,closeKey,hands,read,edit,accept,matches,summary,request};
+}
+const athlete=createAthleteStore(()=>window.localStorage,CONFIG);
 const store=createStore(()=>window.localStorage,CONFIG);
 /* 展示层。图标、球场和表情均由内联 SVG 绘制。 */
 const $=id=>document.getElementById(id);
 const icons={
+ mobile:'<rect x="5" y="2" width="14" height="20" rx="3"/><path d="M11 18.5h2M12 6v8m-3-3 3 3 3-3"/>',
+ share:'<path d="M12 15V2m-4 4 4-4 4 4M7 9H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-9a2 2 0 0 0-2-2h-2"/>',
+ privacy:'<path d="m12 2 8 3v6q0 7-8 11-8-4-8-11V5Z"/><path d="m8 12 3 3 5-6"/>',
  player:'<circle cx="12" cy="8" r="4"/><path d="M4 21v-1.5a7 7 0 0 1 7-6h2a7 7 0 0 1 7 6V21Z"/>',
  target:'<circle cx="12" cy="12" r="8.8"/><circle cx="12" cy="12" r="3.8"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4"/>',
  chart:'<path d="M4 20V10h3v10zM10.5 20V4h3v16zM17 20v-7h3v7z"/>',
@@ -1295,7 +1580,7 @@ function when(t,full=false){
 const pct=n=>n===null?'—':Number(n.toFixed(1))+'%';
 const zoneName=id=>CONFIG.zones.find(z=>z.id===id).name;
 const heat=n=>n===null?null:CONFIG.heat.filter(h=>n>=h.from).pop();
-const nav=[['train','target','投篮训练'],['analysis','chart','数据分析'],['history','history','训练历史'],['video','camera','录像模式']];
+const nav=[['train','target','训练'],['analysis','chart','分析'],['history','history','历史'],['video','camera','录像'],['me','player','我的']];
 const fresh=()=>({zoneId:CONFIG.initialZone,attempted:CONFIG.initialAttempts,made:null,rpe:null,tags:[],custom:false});
 const ui={page:'train',scope:'current',period:'all',record:fresh(),session:null,anZone:null,trendZone:null};
 let toastTimer,focusBefore,plot=null;
@@ -1355,7 +1640,7 @@ function applyTheme(){
  $('mode').innerHTML=icon(dark?'sun':'moon');
  $('mode').title=dark?'切换浅色模式':'切换深色模式';
  $('mode').setAttribute('aria-label',$('mode').title);
- document.querySelector('meta[name="theme-color"]').content='#080f1b';
+ document.querySelector('meta[name="theme-color"]').content='#0b1424';
  if(ui.page==='analysis')renderAnalysis();
 }
 $('mode').onclick=()=>{store.setTheme(document.documentElement.dataset.mode==='dark'?'light':'dark');applyTheme()};
@@ -1509,7 +1794,7 @@ function drawTrainMap(){
  $('liveLegend').hidden=!zones.some(r=>r.count);
  $('zoneFocus').innerHTML=icon('pin')+z.name;
  $('zoneNumbers').textContent=z.count?(ui.scope==='all'?'累计 ':'本次 ')+z.attempted+' 投 '+z.made+' 中 · '+pct(z.rate):
-   rec.active?'点选球场可切换录像区域':'点选球场区域，开始记录';
+   rec.active?'点选球场可切换录像区域':'点球场选位置，记下这一组';
  $('chooseZone').innerHTML=icon('pin')+zoneName(ui.record.zoneId)+icon('down');
  document.querySelectorAll('[data-scope]').forEach(b=>mark(b,ui.scope===b.dataset.scope));
 }
@@ -1530,7 +1815,7 @@ function labelHTML(r){
  el.textContent=tags.join('、');return el.outerHTML;
 }
 function rowsHTML(list){
- if(!list.length)return '<div class="empty">'+icon('list')+'还没有记录，选好区域后记下第一组</div>';
+ if(!list.length)return '<div class="empty">'+icon('list')+'选一个投篮位置，记下第一组</div>';
  return list.slice().reverse().map((r,i)=>{
   const effort=CONFIG.rpe.find(e=>e.value===r.rpe);
   return '<div class="listrow"><div class="num">第 '+(list.length-i)+' 组</div><div class="grow"><strong>'+zoneName(r.zoneId)+'</strong><div class="muted small">用时 '+duration(r.elapsedMs)+'</div>'+labelHTML(r)+'</div><div class="score">'+r.made+' / '+r.attempted+'</div><div class="rate">'+pct(store.totals([r]).rate)+'</div><div class="mood">'+(effort?face(effort)+'<span>'+effort.label+'</span>':'—')+'</div><button class="round" aria-label="编辑第 '+(list.length-i)+' 组" data-edit="'+r.id+'">'+icon('edit')+'</button></div>';
@@ -1556,6 +1841,7 @@ function tick(){
  updateVideoTime();
 }
 function renderTrain(){
+ renderGoals();
  const s=store.current(),list=store.rows('current'),t=store.totals(list);
  $('runStatus').className='status '+(s?s.runningSince?'live':'paused':'');
  $('runStatus').textContent=!s?'未开始':s.runningSince?'训练中':'已暂停';
@@ -1619,7 +1905,7 @@ function drawChart(time){
   $('chartNote').textContent='图表尚未加载，完整分段数据见表格。';
   if(!chartRequested){
    chartRequested=true;
-   const script=document.createElement('script');script.src=CONFIG.chartUrl;script.async=true;script.referrerPolicy='no-referrer';
+   const script=document.createElement('script');script.src=CONFIG.chartUrl;script.integrity=CONFIG.chartIntegrity;script.crossOrigin='anonymous';script.async=true;script.referrerPolicy='no-referrer';
    script.onload=()=>{if(ui.page==='analysis')renderAnalysis()};
    script.onerror=()=>{$('chartNote').textContent='图表加载失败，已保留完整分段表格。联网后可重试。';chartRequested=false};
    document.head.appendChild(script);
@@ -1708,6 +1994,7 @@ function settings(){
  const demo=store.demo,blocked=recBusy()||!!rec.pending;
  const last=store.backupState().last;
  dialog('设置','<div class="stack" id="settingsBody"><div class="setting"><h3>外观</h3><div class="segmented" id="themes">'+[['system','跟随系统'],['light','浅色'],['dark','深色']].map(([key,v])=>'<button data-theme="'+key+'" class="'+(store.theme===key?'active':'')+'">'+v+'</button>').join('')+'</div></div>'+
+ '<button class="itemLink" id="settingsPwa">'+icon('mobile')+'<span class="grow"><b>安装与更新</b><span id="installStatus"></span></span></button>'+
  '<div class="setting divider"><h3>数据备份'+(demo?' · 示例模式':store.key===CONFIG.key?' · 本机':' · 账号')+'</h3>'+
  '<p class="note" id="lastBackup">'+(demo?'示例与个人数据隔离，退出后示例修改会丢弃。':(last?'上次导出 JSON 为 '+when(last,true)+'。':'本机尚未导出 JSON。')+'完整备份含删除标记，不含录像。')+'</p>'+
  '<div class="dataButtons"><button class="btn" id="backup">'+icon('download')+'导出数据</button><button class="btn" id="restore" '+(blocked||store.locked?'disabled':'')+'>导入数据</button></div>'+
@@ -1716,6 +2003,7 @@ function settings(){
  '<div class="setting divider"><div class="dataButtons"><button class="btn" id="demo" '+(blocked?'disabled':'')+'>'+(demo?'返回个人数据':'载入示例数据')+'</button>'+
  '<button class="btn danger" id="eraseAll" '+(blocked?'disabled':'')+'>一键清空</button></div>'+(blocked?'<p class="note">关闭摄像头后可导入或切换数据。</p>':'')+'</div>'+
  '<details><summary>训练说明</summary><p class="note">面向篮筐选择区域。可先开始训练计时，或在保存首组时自动开始。暂停时也能补记。点「＋标签」给本组添加备注，可在编辑时修改。</p><p class="note">主观用力程度（RPE）从 2 到 10，对应轻松到力竭。可再次点选取消。</p></details></div>');
+ $('settingsPwa').onclick=installDialog;renderRelease();
  $('themes').onclick=e=>{
   const b=e.target.closest('button');if(!b)return;
   store.setTheme(b.dataset.theme);applyTheme();
@@ -1958,7 +2246,7 @@ function createCloud(cfg,store,events){
   mailSent();status('请填写邮箱收到的安全验证码。','ready');return true;
  }
  async function recheckIdentity(){
-  if(!client||checkingUser||store.demo)return;
+  if(!client||checkingUser||store.demo||!navigator.onLine)return;
   checkingUser=true;
   try{
    const {data,error}=await client.auth.getSession();
@@ -1982,14 +2270,55 @@ function createCloud(cfg,store,events){
   if(store.key===cfg.key)return;
   pending=true;status('已保存到本机，等待同步。','pending');schedule();
  });
+
+ // 云端档案与登录身份分开管理。先核对当前账号，检查后再发起修改。
+ let savingProfile=false,closing=false;
+ async function pushProfile(){
+  if(savingProfile||closing||!navigator.onLine||!canSync()||store.demo||recovery)return;
+  const key=store.key,uid=identity.id,token=epoch;
+  if(!athlete.read(key).dirty)return;
+  savingProfile=true;
+  try{
+   const before=await client.auth.getUser();
+   if(token!==epoch||key!==store.key||before.data?.user?.id!==uid||before.error)return;
+   athlete.accept(key,before.data.user);
+   const local=athlete.read(key);
+   if(!local.dirty)return;
+   const r=await client.auth.updateUser({data:{[athlete.metadata]:local.value}});
+   if(token===epoch&&key===store.key&&!r.error&&r.data?.user?.id===uid){
+    identity=r.data.user;athlete.accept(key,identity);
+   }
+  }catch{}finally{savingProfile=false;events.athlete?.()}
+ }
+ // 注销申请可以撤回。客户端没有删除其他账号或操作私有桶的管理密钥。
+ async function requestClosure(cancel){
+  if(!canSync()||!navigator.onLine||savingProfile||closing||recovery)throw Error('请联网并等账号同步完成后再试。');
+  const uid=identity.id,token=epoch;closing=true;
+  try{
+   const check=await client.auth.getUser();
+   if(check.error||check.data?.user?.id!==uid||token!==epoch)throw Error();
+   const record={status:cancel?'withdrawn':'requested',requestedAt:new Date().toISOString()};
+   const r=await client.auth.updateUser({data:{[athlete.closeKey]:record}});
+   if(r.error||r.data?.user?.id!==uid||token!==epoch||r.data.user.user_metadata?.[athlete.closeKey]?.status!==record.status)throw Error();
+   identity=r.data.user;events.athlete?.();
+  }catch{throw Error('未能确认处理结果，请检查网络后重新打开个人中心核对。')}
+  finally{closing=false}
+ }
  function setIdentity(user){
-  if(user?.id===identity?.id&&(user||store.key===cfg.key))return;
+  if(user&&identity?.id===user.id){
+   identity=user;
+   try{athlete.accept(store.key,user)}catch{}
+   events.athlete?.();return;
+  }
+  if(!user&&!identity&&store.key===cfg.key)return;
   const next=user?keyFor(user):cfg.key;
   access='unknown';accessChecked=0;accessTask=null;
   if(!user){reauth=false;recovery=false}
   epoch++;clearTimeout(timer);known.clear();checked=false;pending=false;rerun=false;state.last=0;
   const changed=store.key!==next;
   store.useAccount(next);identity=user||null;if(identity){authProblem='';handoff=''}
+  if(identity)try{athlete.accept(store.key,identity)}catch{}
+  events.athlete?.();
   if(changed)events.account(identity);
   else if(identity)events.restored?.();
   status(identity?'已登录，正在核对云端数据。':'未登录 · 本机记录可正常使用');
@@ -2001,6 +2330,7 @@ function createCloud(cfg,store,events){
    return;
   }
   if(initTask)return initTask;
+  if(!navigator.onLine){status('离线训练中，联网后自动核对账号。','offline');return}
   const start=async()=>{
    try{
     await loadSDK();
@@ -2060,6 +2390,7 @@ function createCloud(cfg,store,events){
   if(!owner)return;
   const auth=await client.auth.getUser();
   if(auth.error||auth.data.user?.id!==owner)throw Error('无法验证当前登录，请重新登录。');
+  if(identity?.id===owner){identity=auth.data.user;try{athlete.accept(store.key,identity)}catch{} events.athlete?.()}
   const ok=await rpc('shot_tracker_check',{p_owner:owner});
   if(ok!==true)throw Error('两表读写检查未通过。');
  }
@@ -2089,6 +2420,7 @@ function createCloud(cfg,store,events){
     state.last=Date.now();
     status('已同步 · '+when(state.last,true)+'\n账号、两表读写和权限检查通过。','good');
    }
+   if(!pending)pushProfile();
    return !pending;
   }catch(e){
    if(token===epoch){
@@ -2188,7 +2520,8 @@ function createCloud(cfg,store,events){
   authProblem='';
   if(!identity){handoff='';status('本机记录可正常使用。')}
  }
- return {init,diagnose,signIn,logout,schedule,sync,reconnect,uploadToken,fromPaste,
+ return {init,diagnose,signIn,logout,schedule,sync,reconnect,uploadToken,fromPaste,pushProfile,requestClosure,
+  get busy(){return !!(task||savingProfile||closing)},
   authenticate,changePassword,sendSecurityCode,checkAccess,clearAuthMessage,waitMail,handleReturn,
   get access(){return access},get recovery(){return recovery},get needsCode(){return reauth},
   get handoff(){return handoff},
@@ -2196,6 +2529,7 @@ function createCloud(cfg,store,events){
 }
 
 const cloud=createCloud(CONFIG,store,{
+ athlete:renderGoals,
  status:syncNotice,
  restored(){
   // 慢网下用户可能已经打开登录框。恢复旧账号后同步刷新该面板和录像按钮。
@@ -2217,21 +2551,23 @@ const cloud=createCloud(CONFIG,store,{
  }
 });
 function syncNotice(){
+ if(ui.page==='me')renderMe();
+ offlineNotice();
  const state=cloud.state,u=cloud.user,button=$('account');
  button.hidden=store.demo;
  button.classList.toggle('signed',!!u);
  button.classList.toggle('attention',!!u&&['error','offline','pending'].includes(state.kind));
  button.setAttribute('aria-label',u?'账号与云同步':'登录或注册');
- $('accountText').textContent=u?'账号':'登录';
+ $('accountText').textContent=!navigator.onLine?'离线':u?'账号':store.key!==CONFIG.key&&state.kind===''?'恢复中':'登录';
  if($('handoffBox'))$('handoffBox').hidden=!cloud.handoff;
  const hasWarning=cloud.project&&!store.demo&&(state.kind==='error'||state.kind==='offline'&&store.key!==CONFIG.key);
- $('syncNotice').hidden=!hasWarning;
+ $('syncNotice').hidden=!hasWarning||!navigator.onLine;
  $('syncNote').textContent=cloud.handoff?'请回原浏览器完成登录':state.kind==='offline'?'本机可用，联网后自动同步':u?'云端未就绪，本机数据已保留':'账号验证未完成，可继续本机训练';
  if($('syncLabel'))$('syncLabel').textContent=u?state.text.split('\n')[0]:'登录、注册或找回密码';
  if($('cloudFeedback')){
   const panel=$('cloudForm')?.dataset.screen;
   if(panel==='password'&&state.kind!=='error'&&state.kind!=='ready')return;
-  const msg=panel==='profile'||['error','offline'].includes(state.kind)||state.kind==='ready'&&['verify','password'].includes(panel)?state.text:'';
+  const msg=!u&&store.key!==CONFIG.key&&state.text==='正在检查登录状态'?'正在恢复原账号，请稍候…':panel==='profile'||['error','offline'].includes(state.kind)||state.kind==='ready'&&['verify','password'].includes(panel)?state.text:'';
   $('cloudFeedback').hidden=!msg;
   $('cloudFeedback').className='note '+state.kind;
   $('cloudFeedback').textContent=msg;
@@ -2264,7 +2600,7 @@ function showAccount(){
  if(store.demo)return;
  cloudDialog();
 }
-$('account').onclick=showAccount;
+$('account').onclick=()=>navigator.onLine?showAccount():go('me');
 $('syncNotice').querySelector('button').onclick=showAccount;
 // 所有入口共用一个账号面板，表单切换不保留密码或一次性令牌。
 function cloudDialog(screen,email='',kind='mail',notice=''){
@@ -2288,7 +2624,7 @@ function cloudDialog(screen,email='',kind='mail',notice=''){
    '<div class="accountAction"><div><strong>密码登录</strong><p class="note">以前用邮件登录？在这里设置密码，手机就能直接登录原账号。</p></div>'+
    jump('password','设置或修改密码','btn full')+'</div>'+
    '<details><summary>配置录像上传 · 查看账号 ID</summary><div class="setting"><label for="myUploadId">账号 ID（UID）</label><input readonly id="myUploadId"><button class="btn outline" id="copyUploadId">复制账号 ID</button><p class="note">训练记录与上传权限绑定此账号。切勿在这里填写私钥。</p></div></details>'+
-   '<button class="textbtn danger" id="signOut">退出此设备的登录</button>';
+   '<button class="textbtn" id="accountPrivacy">隐私与账号注销</button><button class="textbtn danger" id="signOut">退出此设备的登录</button>';
  }else if(screen==='password'){
   body='<p id="passwordOwner" class="note"></p><form id="loginForm" class="authFields">'+
    '<input type="email" name="email" id="ownerEmail" autocomplete="username" readonly hidden>'+
@@ -2321,6 +2657,7 @@ function cloudDialog(screen,email='',kind='mail',notice=''){
   if(screen==='login')body+='<button type="button" class="textbtn" data-auth="verify">粘贴已有链接或验证码</button>';
  }
  if(!u&&(!p||screen==='login'))bottom='<div class="authExtras"><button class="textbtn" id="checkCloud">检查连接</button><button class="textbtn" data-close>继续本机训练</button></div>'+existingProject();
+ if(!u&&['signup','login'].includes(screen))bottom+='<button class="textbtn" id="privacyLogin">查看隐私与数据说明</button>';
  const feedback='<p class="note" role="status" aria-live="polite" id="cloudFeedback" hidden></p>';
  dialog(title,'<div id="cloudForm" data-screen="'+screen+'">'+feedback+'<p class="note" id="authMessage" role="status" hidden></p>'+body+bottom+'</div>');
  const form=$('cloudForm'),login=$('loginForm');
@@ -2329,6 +2666,8 @@ function cloudDialog(screen,email='',kind='mail',notice=''){
   $('authMessage').textContent=text;$('authMessage').className='note '+(bad?'error':'good');$('authMessage').hidden=!text;
   if(text)$('dialog').scrollTop=0;
  };
+ if($('accountPrivacy'))$('accountPrivacy').onclick=privacyDialog;
+ if($('privacyLogin'))$('privacyLogin').onclick=privacyDialog;
  if(notice)message(notice,false);
  if($('otherProject'))$('otherProject').textContent='正在使用自定义项目 '+p.ref+'。请先确认这是你信任的项目。';
  if($('email'))$('email').value=email;
@@ -3089,6 +3428,245 @@ window.addEventListener('beforeunload',e=>{
 });
 setInterval(()=>{if(rec.active||ui.page==='video')space();if(!document.hidden&&rec.meta.some(queueable))pump()},30000);
 
+
+/* 我的页面。来自档案和登录会话的字符串一律使用 textContent。 */
+const brand=()=>document.querySelector('.brand .logo').outerHTML.replaceAll('citrus','citrusCopy').replaceAll('peel','peelCopy');
+function athleteView(){
+ const p=athlete.read(store.key);
+ return {profile:store.demo?{}:p.value,dirty:!store.demo&&p.dirty,stats:athlete.summary(store.rows())};
+}
+function goalButton(el,p,stats){
+ const goal=p.goal||0,n=stats.today;
+ el.disabled=store.demo;
+ const right=store.demo?'示例记录':!goal?'设置每日目标':n>=goal?'目标达成':'还差 '+(goal-n)+' 投';
+ const left='今日 '+n+(goal?' / '+goal:'')+' 投';
+ el.innerHTML=icon('target')+'<b>'+left+'</b><span class="meter"><i style="width:'+(goal?Math.min(100,n/goal*100):0)+'%"></i></span><span>'+right+'</span>'+(store.demo?'':icon('next'));
+}
+function renderGoals(){
+ if(ui.page==='me')renderMe();
+ if(ui.page==='train'){const {profile,stats}=athleteView();goalButton($('dayGoal'),profile,stats)}
+}
+function renderMe(){
+ const {profile:p,stats:s,dirty}=athleteView(),u=cloud.user,demo=store.demo;
+ const linked=!!u&&!demo,stored=!demo&&store.key!==CONFIG.key;
+ $('playerNum').textContent=p.jersey||'';if(!p.jersey)$('playerNum').innerHTML=icon('player');
+ $('athleteName').textContent=demo?'示例球员':p.name||'我的球员档案';
+ $('athleteSub').textContent=demo?'仅供体验':[p.hand?p.hand+'投篮':'',dirty?'档案待同步':!p.name?'点右侧编辑档案':linked?'个人训练':stored?'本机账号记录':'本机档案'].filter(Boolean).join(' · ');
+ $('editAthlete').disabled=demo;
+ $('career').innerHTML=[[s.days,'训练天数'],[s.attempted,'累计出手'],[pct(s.rate),'命中率']].map(([n,t])=>'<div><b>'+n+'</b><span>'+t+'</span></div>').join('');
+ goalButton($('myGoal'),p,s);
+ const online=navigator.onLine,status=cloud.state.kind;
+ const role=cloud.project?.url===CONFIG.supabase.url?cloud.access:'custom';
+ $('rolePill').textContent=demo?'示例':!linked?stored?'本机账号':'访客':role==='allowed'?'录像管理员':role==='denied'?'普通用户':'已登录';
+ $('meStatus').textContent=demo?'不影响个人训练记录。':linked?u.email||'已登录':stored?'正在使用本机保存的账号记录。':'先在本机练习，登录后可选择合并到账号。';
+ $('meData').textContent=demo?'示例':!linked?stored?'待联网核对':'仅本机':!online?'待联网':({good:'已同步',error:'同步待检查',pending:'待同步',offline:'待联网'})[status]||'同步中';
+ $('meVideo').textContent=demo?'不可用':!linked?'仅本机':!online?'离线':({allowed:'已授权',denied:'未授权',custom:'仅本机',expired:'请重新登录',unavailable:'暂时无法核验'})[role]||'核验中';
+ $('manageMe').textContent=demo?'返回个人数据':linked?'管理账号与同步':'登录或注册';
+ $('privacyHint').textContent=linked&&athlete.request(u)?'已申请注销 · 可查看进度':'数据说明与注销申请';
+ renderRelease();
+}
+function athleteDialog(){
+ if(store.demo)return;
+ const key=store.key,p=athlete.read(key).value;
+ dialog('运动员档案','<form class="profileForm" id="playerForm"><label>球场昵称<input id="playerName" maxlength="18" placeholder="怎么称呼你？" autocomplete="nickname"></label>'+
+ '<div class="dataButtons"><label>球衣号码<input id="shirt" inputmode="numeric" pattern="[0-9]{1,2}" maxlength="2" placeholder="选填"></label>'+
+ '<label>投篮手<select id="shootHand"><option value="">未选择</option>'+athlete.hands.map(h=>'<option>'+h+'</option>').join('')+'</select></label></div>'+
+ '<label>每日出手目标<input type="number" step="1" min="1" max="'+CONFIG.maxGoal+'" inputmode="numeric" id="goal" placeholder="不设目标"></label>'+
+ '<div class="goalChips">'+[...CONFIG.quickGoals,0].map(n=>'<button type="button" data-goal="'+n+'">'+(n?n+' 投':'不设')+'</button>').join('')+'</div>'+
+ '<p class="note">按本地日期累计每天的出手数。'+(key===CONFIG.key?'访客档案仅存此设备。':'档案保存到当前账号，离线改动会在联网后同步。')+'</p><button class="btn primary" id="saveProfile">保存档案</button></form>');
+ $('playerName').value=p.name;$('shirt').value=p.jersey;$('shootHand').value=p.hand;$('goal').value=p.goal||'';
+ const highlight=()=>document.querySelectorAll('[data-goal]').forEach(b=>mark(b,+b.dataset.goal===Number($('goal').value)));
+ $('goal').oninput=highlight;highlight();
+ $('playerForm').onclick=e=>{const b=e.target.closest('[data-goal]');if(b){$('goal').value=Number(b.dataset.goal)||'';highlight()}};
+ $('playerForm').onsubmit=e=>{
+  e.preventDefault();
+  if(key!==store.key||store.demo){closeDialog();return}
+  attempt(()=>{
+   athlete.edit(key,{name:$('playerName').value,hand:$('shootHand').value,jersey:$('shirt').value,goal:Number($('goal').value)});
+   closeDialog();renderGoals();notify('档案已保存到本机');cloud.pushProfile();
+  });
+ };
+}
+$('editAthlete').onclick=$('dayGoal').onclick=$('myGoal').onclick=athleteDialog;
+$('manageMe').onclick=()=>store.demo?switchDemo(false):showAccount();
+function privacyDialog(){
+ const u=cloud.user,requested=!store.demo&&athlete.request(u);
+ dialog('隐私与账号','<div class="legal"><p class="note">投篮热区追踪器 · '+CONFIG.privacyDate+' 更新</p>'+
+ '<h3>训练数据</h3><p>访客记录和档案保存在当前浏览器。登录后，邮箱、运动员档案、训练时间、区域、进球数、体感和标签随账号保存在 Supabase。云端以账号隔离。访客训练需要你确认才合并。</p>'+
+ '<h3>摄像头和录像</h3><p>点开摄像头后才申请权限，只录画面。分段视频和区域时间线保存在本机。默认手动上传，开启自动上传后，获授权的账号会把文件传至私有存储桶。服务端验证身份后签发临时上传地址。当前网页不会自动把视频送去做 AI 分析。</p>'+
+ '<h3>离线使用</h3><p>设备会缓存网页、图标、图表和登录组件。站点由 GitHub Pages 托管，组件由 jsDelivr 提供，验证和上传使用 Supabase、Cloudflare 服务。联网时这些服务会收到必要的网络请求信息。页面没有广告跟踪。</p>'+
+ '<h3>保存与删除</h3><p>记录保留至你删除。同步删除会保留删除标记和记录内容，防止旧设备恢复记录。清除网站数据会丢失本机记录和未上传录像。退出登录只切换资料库，在公用设备上请先备份后清除网站数据。</p>'+
+ '<button class="btn full" data-settings>备份与数据管理</button>'+
+ '<h3>账号注销</h3><p>在这里提交或撤回申请。申请保存在账号中，由运营者人工核对本人身份后处理云端账号、训练记录和相关录像。完成前仍可登录，注销后无法恢复。导出的备份和其他设备的本地副本由你自行清理。</p>'+
+ (requested?'<p class="noticeText">已提交 · '+when(requested,true)+'，等待人工处理</p>':'')+
+ (!u||store.demo?'<p class="note">请先登录要注销的账号。</p>':'<button id="closure" class="btn full '+(requested?'':'danger')+'">'+(requested?'撤回注销申请':'申请注销账号')+'</button>')+'</div>');
+ if($('closure'))$('closure').onclick=()=>closureDialog(u.id,!!requested);
+}
+function closureDialog(uid,cancel){
+ if(accountLocked())return notify('请先保存录像并等待上传完成。');
+ const label=cancel?'撤回申请':'提交注销申请';
+ dialog(label,'<div class="legal"><p>当前账号</p><b id="closeEmail"></b><p>'+(cancel?'撤回后保留账号与训练记录。':'请先备份记录和录像。完成注销后无法恢复。本次只提交申请，注销须经人工核验。')+'</p>'+
+ '<label>输入「'+(cancel?'撤回':'注销')+'」确认<input id="closeWord" autocomplete="off" maxlength="2"></label><p class="note" id="closeStatus" role="status"></p><button class="btn full" id="goBack">返回</button><button id="submitClosure" class="btn full danger" disabled>'+label+'</button></div>');
+ $('closeEmail').textContent=cloud.user?.email||'';
+ $('goBack').onclick=privacyDialog;
+ $('closeWord').oninput=()=>{$('submitClosure').disabled=$('closeWord').value!==(cancel?'撤回':'注销')};
+ $('submitClosure').onclick=async e=>{
+  const b=e.currentTarget;
+  if(cloud.user?.id!==uid||accountLocked()||b.disabled||$('closeWord').value!==(cancel?'撤回':'注销'))return;
+  b.disabled=true;$('closeWord').disabled=true;$('closeStatus').textContent='正在核对账号…';
+  try{await cloud.requestClosure(cancel);if(b.isConnected)privacyDialog();notify(cancel?'已撤回申请':'已提交申请，等待人工核验')}
+  catch(err){if(b.isConnected){$('closeStatus').textContent=err.message;$('closeWord').disabled=b.disabled=false}}
+ };
+}
+$('privacyEntry').onclick=privacyDialog;
+function shareTracker(){
+ // 永远只分享固定公开入口，不附加登录参数或表单内容。
+ const url=CONFIG.publicSite;
+ dialog('分享追踪器','<div class="shareBox"><img class="qrPic" alt="扫码打开投篮热区追踪器"><b>投篮热区追踪器</b><p class="note">扫码打开训练页。每个人都用自己的账号。</p><input id="fixedURL" aria-label="固定网址" readonly><div class="dataButtons"><button class="btn" id="copySite">复制网址</button><button class="btn primary" id="sendSite">'+(navigator.share?'分享':'保存二维码')+'</button></div></div>');
+ const pic=document.querySelector('.qrPic');pic.src=CONFIG.localQR;
+ $('fixedURL').value=url;
+ $('copySite').onclick=async()=>{try{await navigator.clipboard.writeText(url);notify('已复制固定网址')}catch{$('fixedURL').select();notify('请长按复制网址')}};
+ $('sendSite').onclick=async()=>{
+  if(navigator.share){try{await navigator.share({title:'投篮热区追踪器',url})}catch(e){if(e.name!=='AbortError')notify('请复制网址分享')}return}
+  const a=document.createElement('a');a.download='投篮热区.png';a.href=pic.src;a.click();
+ };
+}
+$('shareEntry').onclick=shareTracker;
+
+/* 安装与版本管理。客户端只检查状态，缓存内容由 sw.js 的白名单决定。 */
+const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const deviceIOS=()=>/iPad|iPhone|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
+const pwa={reg:null,prompt:null,installed:standalone(),ready:false,waiting:false,applying:false,checked:0,
+ state:location.protocol==='file:'?'本地文件模式':'正在准备离线训练'};
+function renderRelease(){
+ const hint=pwa.ready?'离线训练已就绪':pwa.state;
+ $('installLabel').textContent=pwa.installed?'主屏幕与离线训练':'添加到主屏幕';
+ $('readyHint').textContent=hint;
+ $('versionCheck').innerHTML='版本 '+CONFIG.release+'　·　'+(pwa.waiting?'有新版本，查看更新':'检查更新');
+ document.querySelector('nav [data-go="me"]')?.classList.toggle('hasUpdate',pwa.waiting);
+ if($('installState'))$('installState').textContent=hint;
+ if($('updateBtn'))$('updateBtn').textContent=pwa.waiting?'安装更新':'检查更新';
+ if($('installBtn'))$('installBtn').hidden=!pwa.prompt||pwa.installed;
+ if($('installStatus'))$('installStatus').textContent=hint;
+}
+function offlineNotice(){
+ const off=!navigator.onLine;
+ $('offlineLine').hidden=!off;
+ $('offlineLine').textContent=!off?'':store.demo?'离线 · 正在体验示例':store.warning?'离线 · 请检查存储权限':store.key===CONFIG.key?'离线 · 记录保存在本机':'离线 · 先存本机，联网后同步';
+ if(off)$('syncNotice').hidden=true;
+}
+function workerCall(target,type){
+ return new Promise((resolve,reject)=>{
+  if(!target)return reject(Error('尚未启动'));
+  const ch=new MessageChannel(), timer=setTimeout(()=>{ch.port1.close();reject(Error('检查超时'))},5000);
+  ch.port1.onmessage=e=>{clearTimeout(timer);ch.port1.close();resolve(e.data)};
+  target.postMessage(type,[ch.port2]);
+ });
+}
+async function releaseState(){
+ const r=pwa.reg;if(!r)return;
+ pwa.waiting=!!(r.waiting&&r.active);
+ try{
+  const s=await workerCall(r.active,'STATUS');
+  pwa.ready=!!s.ready;
+  pwa.state=s.ready?'离线训练已就绪':'资源不完整，请联网更新';
+  if(s.release!==CONFIG.release&&!pwa.waiting)pwa.state='新版已启用，稍后重新打开';
+ }catch{pwa.ready=false;pwa.state=r.installing?'正在准备离线训练':'暂时无法确认离线状态'}
+ renderRelease();
+}
+function busyForUpdate(){
+ return !!(accountLocked()||worker||checkingStorage||store.current()||store.demo||store.warning||
+  cloud.recovery||cloud.busy||ui.record.made!==null||ui.record.tags?.length||ui.record.rpe!==null||ui.record.custom||
+  $('tags').value.trim()||!$('overlay').hidden&&!$('updateBtn'));
+}
+async function updateVersion(){
+ const r=pwa.reg;
+ if(location.protocol==='file:')return notify('请从固定网址打开以安装和更新。');
+ if(!navigator.onLine)return notify('连接网络后再检查更新。');
+ if(!r){startPWA();return notify('正在重新检查离线支持。')}
+ if(r.waiting&&r.active){
+  if(busyForUpdate())return notify('请先结束训练、保存输入并等待录像与上传完成。');
+  pwa.applying=true;
+  try{const result=await workerCall(r.waiting,'APPLY');
+   if(result.others){pwa.applying=false;notify('请先关闭其他追踪器窗口，再安装更新。')}
+  }catch{pwa.applying=false;notify('请关闭所有追踪器窗口后重开。')}
+  return;
+ }
+ try{
+  pwa.checked=Date.now();await r.update();await releaseState();
+  notify(pwa.waiting?'新版本已准备好':r.installing?'正在下载更新':pwa.ready?'已是最新版本':'请稍后再试');
+ }catch{notify('更新检查失败，当前版本仍可用。')}
+}
+function installDialog(){
+ const ios=deviceIOS();
+ const help=location.protocol==='file:'?'<p>当前是本地文件。请用浏览器打开固定网址，再添加到主屏幕。</p>':
+ pwa.installed?'<p>你已从应用入口打开。新版本准备好后，关闭所有窗口再打开即可更新。</p>':
+ /MicroMessenger/i.test(navigator.userAgent)?'<p>点微信右上角的菜单，选择在系统浏览器打开，再添加到主屏幕。</p>':
+ ios?'<ol><li>在 Safari 打开此网页，轻点「分享」。</li><li>选择「添加到主屏幕」，若出现「作为网页 App 打开」，将它打开。</li><li>点「添加」，从桌面图标进入。</li></ol>':
+ '<ol><li>在 Chrome 打开此页面，点右上角菜单。</li><li>选择「安装应用」或「添加到主屏幕」。</li><li>确认添加，从桌面图标打开。</li></ol>';
+ dialog('安装与更新','<div class="legal"><div class="appPreview">'+brand()+'<div><b>投篮热区追踪器</b><p>版本 '+CONFIG.release+'</p></div></div>'+help+
+ '<button class="btn primary full" hidden id="installBtn">安装到此设备</button>'+
+ '<div class="statusBox"><b id="installState" role="status"></b><p class="note">首次从桌面打开时请先联网，等离线训练就绪。离线可记分和查看本机历史，登录、同步和上传需要网络。</p></div>'+
+ '<p class="note">安装前请先同步或导出本机数据。桌面应用可能使用独立存储，未上传录像需要另行保存。更新不会主动中断训练或录像。</p>'+
+ '<div class="dataButtons"><button class="btn" id="pwaShare">分享入口</button><button class="btn primary" id="updateBtn">检查更新</button></div></div>');
+ $('installBtn').onclick=async()=>{
+  const prompt=pwa.prompt;if(!prompt)return;
+  pwa.prompt=null;
+  try{await prompt.prompt();const c=await prompt.userChoice;if(c.outcome==='accepted')notify('已提交安装请求。')}
+  catch{notify('请从浏览器菜单添加到主屏幕。')}
+  renderRelease();
+ };
+ $('updateBtn').onclick=updateVersion;$('pwaShare').onclick=shareTracker;
+ renderRelease();releaseState();
+}
+$('installEntry').onclick=$('versionCheck').onclick=installDialog;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();pwa.prompt=e;renderRelease()});
+window.addEventListener('appinstalled',()=>{pwa.installed=true;pwa.prompt=null;if($('installBtn'))installDialog();renderRelease()});
+function observeInstall(r){
+ const sw=r.installing;
+ if(!sw)return;
+ sw.addEventListener('statechange',()=>{
+  if(sw.state==='installed'&&r.active){
+   pwa.waiting=true;renderRelease();
+   if(!busyForUpdate())notify('新版本已就绪，可在「我的」中更新。');
+  }
+  if(sw.state==='activated')releaseState();
+  if(sw.state==='redundant'&&!r.active){pwa.state='离线准备失败，请联网重试';renderRelease()}
+ });
+}
+async function startPWA(){
+ if(!isSecureContext||!('serviceWorker' in navigator)||location.protocol==='file:'){
+  if(location.protocol!=='file:')pwa.state='当前浏览器未开启离线支持';
+  renderRelease();return;
+ }
+ try{
+  const reg=await navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'});
+  pwa.reg=reg;pwa.checked=Date.now();
+  reg.addEventListener('updatefound',()=>observeInstall(reg));observeInstall(reg);
+  if(reg.active)releaseState();
+  await navigator.serviceWorker.ready;await releaseState();
+ }catch{pwa.state='离线准备未完成，请联网检查';renderRelease()}
+}
+navigator.serviceWorker?.addEventListener('controllerchange',()=>{
+ if(pwa.applying){
+  pwa.applying=false;
+  if(!busyForUpdate()){location.reload();return}
+  notify('新版已就绪，训练结束后请重开应用。');
+ }
+ releaseState();
+});
+function foreground(){
+ if(document.hidden)return;
+ renderGoals();offlineNotice();
+ if(pwa.reg&&navigator.onLine&&Date.now()-pwa.checked>CONFIG.checkEvery){
+  pwa.checked=Date.now();pwa.reg.update().catch(()=>{});
+ }
+ if(!pwa.reg&&navigator.onLine&&location.protocol!=='file:')startPWA();
+}
+window.addEventListener('online',()=>{foreground();if(ui.page==='analysis')renderAnalysis()});
+window.addEventListener('offline',()=>{offlineNotice();renderGoals()});
+document.addEventListener('visibilitychange',foreground);
+setInterval(()=>{if(!document.hidden)renderGoals()},60000);
 /* 全局事件与首次渲染。没有训练记录时不自动创建会话。 */
 function render(){
  backupNotice();syncNotice();
@@ -3099,7 +3677,8 @@ function render(){
  if(ui.page==='train')renderTrain();
  if(ui.page==='analysis')renderAnalysis();
  if(ui.page==='history')renderHistory();
- showCamera();
+ if(ui.page==='me')renderMe();
+ renderRelease();showCamera();
 }
 function go(page){
  if($('dialog').classList.contains('fast'))closeDialog();
@@ -3119,6 +3698,7 @@ document.addEventListener('click',e=>{
 window.addEventListener('storage',e=>{
  if(e.key===CONFIG.key+'.active'||e.key===CONFIG.key+'.project'||e.key===null){accountChanged();return}
  if(e.key===store.key+'.backup')backupNotice();
+ if(e.key===store.key+'.athlete')renderGoals();
  if(e.key===CONFIG.key+'.auth.'+cloud.project?.ref)cloud.reconnect();
  if(e.key===store.key){store.refresh();if(!store.demo){closeDialog();render();notify('其他页面更新了记录');cloud.schedule()}}
 });
@@ -3126,7 +3706,11 @@ $('navigation').innerHTML=nav.map(([id,i,name])=>'<button data-go="'+id+'">'+ico
 document.querySelectorAll('[data-icon]').forEach(el=>el.insertAdjacentHTML('afterbegin',icon(el.dataset.icon)));
 document.querySelectorAll('.legend').forEach(el=>el.innerHTML=legend());
 applyTheme();initRecorder();render();setInterval(tick,1000);
-startCloud();setInterval(backupNotice,60000);
+if(!loginReturn.returned&&['#me','#analysis','#video','#history'].includes(location.hash)){
+ const route=location.hash.slice(1);try{history.replaceState(null,'',location.pathname+location.search)}catch{}go(route);
+}
+startCloud();startPWA();setInterval(backupNotice,60000);
+setTimeout(()=>$('splash')?.remove(),540);
 </script>
 </body>
 </html>
