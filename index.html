@@ -7,7 +7,7 @@
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#0b1424">
 <title>投篮热区追踪器</title>
-<meta name="app-version" content="5.0.0">
+<meta name="app-version" content="5.1.0">
 <meta name="description" content="记下每一组投篮，查看半场热区、命中率和训练趋势。支持离线记分与分段录像。">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="投篮热区">
@@ -33,7 +33,7 @@ function takeLoginReturn(){
 const loginReturn=takeLoginReturn();
 const CONFIG = {
   // 与 sw.js 发布版本、清单路径及二维码保持一致。默认不设置训练目标。
-  release:'5.0.0', checkEvery:60*60*1000, privacyDate:'2026 年 12 月 18 日',
+  release:'5.1.0', checkEvery:60*60*1000, privacyDate:'2026 年 12 月 18 日',
   maxGoal:9999, quickGoals:[50,100,200],publicSite:'https://dennis-sosa.github.io/shot-heatmap/',
   chartIntegrity:'sha384-jb8JQMbMoBUzgWatfe6COACi2ljcDdZQ2OxczGA3bGNeWe+6DChMTBJemed7ZnvJ',
   localQR:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAR8AAAEfCAAAAABdPJ2RAAAEtUlEQVR4nO3YwXbbOhAEUf//TzsrLqhDlWoAOk6k6p3FAaZx3ybnfX0XytdvF/jHkw8nH04+nHw4+XDy4eTDyYeTDycfTj6cfDj5cPLh5MPJh5MPJx9OPpx8OPlw8uHkw8mHkw8nHw76fE1Dt9Bfl7eMr761dT58dT58dT58dT58dT58dT589cCHRu6ZJMLzj+Kdt7bOJ5+d1vnks9M6n3x2Wg98xp38W+iyy5HV46J1Pvnkk08++eQjNgkmsXbwpHzyyScfOpfP4y355HODj9gnrh7z5nNz62NE9N3clE8+O5vyyWdn06f4+En/l49nWm19PbJ5/nIyH57Mhyfz4cl8eDIfnvwwH5/Lvb/017h1Ptw6H26dD7fOh1vnw63z4dZzn3viX3b+0T9JvHO5/E9c+rAiH16RD6/Ih1fkwyvy4RVv6yPKXNYWP64+frxvTnLejh/zyYeTDycfTj6cfDgDn/GTRO3Vv8Q+4WNG/Pl8+Hw+fD4fPp8Pn8+Hz+cziegk1tOdq4vGk1jJt6e35MNvyYffkg+/JR9+Sz78ls/02XyuyKart1stn8+LDWL9uPZgfT68Ph9enw+vz4fXv4MPrbin4eY3X0Lc+bABP+aTDycfTj6cfDj5cOb/9+Gymj8nLvN3+qv98YdJ+uif5M+Jy/LJ5+k5cVk++Tw9Jy7L5018RG0aEUVp7fjHyy4U00UUzYeL5sNF8+Gi+XDRfLhoPgtFaYWoTZeJv+4Zobcfk/gxn3w4+XDy4eTDyYez/O+fy29i73iEFq1S5JNPPq8X5ZPPq5F8eOS/8VldPygDk7cy5ZNPPtAlH+6SD3fJh7v8Uz6rP9LLxL7xpHi173IcELet/jjulE8+O53yyWenUz7v5SOq0fqfuIV+9Lw++XDy4eTDyYeTDycfzuARXzp0Gb1lfNnl8cHjXx/IJx/5vusRfz6fSYt88vnOZ8tndYWXXEUTa6mumDwOrMKcF4oWPv4WWkt1xeRxYBXmvFC08PG30FqqKyaPA6sw54WihY+/hdZSXTF5HFiFOS8ULXz8LbSW6orJ48AqzHmhaOHjb6G1VFdMHgdWYc4LRQsffwutpbpi8jggHk/txVvo6su/xIbxpHjDdU/8mE8++bz6EQnwYz755PPqRySgj/R4f8CPbF7tCX3y4eTDyYeTDycfTj4cU4ZW0Du9D/0XoG/jy8bJh5MPJx9OPpx8OPlwlg/ipXuulyNjNFpEzR5G9KMHyYeTDycfTj6cfDif4nPZgiIuo2r3vFNIirrHcfGkfPhJ+fCT8uEn5cNPyoeflI96kp+kMv5OH+E6/naMrO6lyXx4Mh+ezIcn8+HJfHjyM31WX72q7H+8bCbq5pPP02b55CN/zCefp5Nv6EPrx0X9ZbTB73u4DD/mkw8nH04+nHw4+XD+wr9/VquNK/kDg9arZfLJ5zuffPLJx1XyBwatfZnNSXKliEWb5tgaP+aTDycfTj6cfDj5cAZP8m9Z7UvnBJr/5gvm86KS6JsP982H++bDffPhvvmUZ8mHkw8nH04+nHw4+XDy4eTDyYeTDycfTj6cfDj5cPLh5MPJh5MPJx9OPpx8OPlw8uHkw8mHkw8nH84fjcHVP3rL9QMAAAAASUVORK5CYII=',
@@ -924,6 +924,36 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 }
 @media(max-width:345px){.banner h2{font-size:14px}.banner .status{font-size:10px;padding:3px 4px}.stats .stat b{font-size:20px}.stats .stat:first-child b{font-size:19px}.stats .stat:last-child{padding:0}.stats .stat:nth-child(3){padding:0}.stat span{font-size:10.5px}}
 @media(orientation:landscape) and (max-height:540px){.wrap{max-width:none;padding-inline:max(18px,env(safe-area-inset-left),env(safe-area-inset-right))}.bar{padding-top:env(safe-area-inset-top)}}
+#aiPanel{scroll-margin-top:15px}
+#aiPanel .note{margin:8px 0}
+#aiPanel select{max-width:100%;font-size:14px}
+.aiGrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px}
+.aiGrid section{min-width:0}
+#aiSummary{border-radius:14px;padding:16px 6px;margin:14px 0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));text-align:center}
+#aiSummary b{font-size:clamp(16px,4.5vw,25px);display:block;overflow-wrap:anywhere}
+#aiSummary span{font-size:12px}#aiSummary>div{padding:0 2px}
+#aiAdvice{font-size:14px;line-height:1.7}
+#aiAdvice p+p{margin-top:6px}
+#aiAdvice p:last-child{padding:12px;background:var(--wash);border-radius:12px}
+#aiList{display:flex;gap:6px;flex-wrap:wrap;max-height:148px;overflow-y:auto}
+#aiList button{font-size:13px;min-width:48px;padding:0 8px;border:2px solid transparent;background:var(--soft)}
+#aiList .hit,#aiMade[aria-pressed=true]{color:var(--safe);background:color-mix(in srgb,var(--safe) 11%,var(--card))}
+#aiList .check{background:var(--wash);color:var(--orange)}
+#aiList .skip{text-decoration:line-through;color:var(--sub)}
+#aiList .miss,#aiMiss[aria-pressed=true]{color:var(--warn)}
+#aiList button[aria-pressed=true]{border-color:currentColor}
+#aiPlayer,#aiDecision{margin-top:12px}
+.aiScreen{background:#09131f;border-radius:12px;position:relative;overflow:hidden}
+#aiVideo{width:100%;max-height:48vh;display:block;object-fit:contain}
+#aiCalibrate{position:absolute;inset:0;cursor:crosshair}
+#aiDots i{position:absolute;border-radius:50%;border:2px solid white;background:var(--accent);width:15px;height:15px;transform:translate(-50%,-50%)}
+.aiRow{display:flex;align-items:center;gap:6px;margin:8px 0}
+.aiRow button,.aiRow select{flex:1;padding:0 4px;min-width:0;font-size:14px}
+.aiRow select{flex:2}
+.aiChoice{display:flex;gap:8px;align-items:center;margin:12px 0 4px;font-weight:650}
+.aiChoice input{accent-color:var(--accent);min-height:0;width:19px;height:19px;margin:0}
+@media(max-width:800px){.aiGrid{grid-template-columns:minmax(0,1fr);gap:18px}}
+@media(max-width:380px){.aiRow button,.aiRow select{font-size:13px}.aiRow{gap:3px}.aiRow button{min-width:44px}#aiSummary span{font-size:11px}}
 </style>
 </head>
 <body>
@@ -1076,6 +1106,8 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
       <label><input type="radio" name="policy" value="manual" checked><span><b>练完再传</b><small>先存这台设备。连接 Wi-Fi 后点「上传全部」。</small></span></label>
       <label><input type="radio" name="policy" value="auto"><span><b>每段录完立即上传</b><small>会使用流量和电量。请保持页面打开，失败会自动重试。</small></span></label>
      </fieldset>
+     <label class="aiChoice"><input type="checkbox" id="aiEnabled" disabled>同意上传后用 Astra 自动判球</label>
+     <p class="note">开拍前勾选并在上传时保持勾选。符合限制的新录像会发送到 OpenAI，按 API 用量计费。包括试传。推理后请求删除临时文件。请只录制有权分享的画面。<br><span id="aiQuota">正在检查服务，默认仅上传。</span></p>
      <p class="note" id="serverNote"></p>
      <button class="btn full outline" id="loginForVideo" hidden>登录后上传</button><button class="btn full outline" id="checkUpload">检查上传服务</button>
      <div id="uploadResult" role="status" class="note"></div>
@@ -1090,9 +1122,45 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
     </article>
    </aside>
   </div>
+  <article class="card" id="aiPanel">
+   <div class="title"><h2 data-icon="target">AI 判球与复盘</h2><button class="textbtn" id="aiRefresh" data-icon="flip">刷新</button></div>
+   <select hidden class="full" id="aiSessions" aria-label="云端判球场次"></select>
+   <p class="note" id="aiNote" role="status"></p>
+   <div id="aiDetails" hidden>
+    <p class="note danger" id="aiIssues"></p><p id="aiUsage" class="note"></p>
+    <div id="aiSummary" class="summary"></div>
+    <div class="aiGrid">
+     <section>
+      <div class="title"><h3>本场热区</h3><button class="textbtn" id="aiExport" data-icon="download">导出报告</button></div>
+      <div class="court" id="aiCourt" role="group" aria-label="筛选投篮区域"></div><div class="legend"></div>
+      <p id="aiZoneDetails" class="note"></p>
+      <div id="aiAdvice"></div>
+     </section>
+     <section>
+      <div class="title"><h3>逐球复核</h3><select id="aiFilter" aria-label="筛选出手"><option value="">全部出手</option><option value="pending">待复核</option><option value="1">命中</option><option value="0">未中</option><option value="excluded">已排除</option></select></div>
+      <div id="aiList"></div>
+      <div id="aiPlayer" hidden>
+       <div class="aiScreen"><video id="aiVideo" controls muted playsinline preload="metadata"></video>
+        <div id="aiCalibrate" hidden><div id="aiDots"></div></div></div>
+       <p class="note" id="aiPlayNote" role="status"></p>
+       <div class="aiRow"><button id="aiAdd" class="textbtn">补录此球</button><button class="textbtn" id="aiMark">标定篮圈</button><button class="textbtn" id="aiClose">收起视频</button></div>
+      </div>
+      <div id="aiDecision" hidden>
+       <p class="note" id="aiInfo"></p>
+       <div class="aiRow"><button class="btn" id="aiPrev">上一球</button><button class="btn outline" id="aiReplay">回看本球</button><button class="btn" id="aiNext">下一球</button></div>
+       <div class="aiRow"><select id="aiZone" aria-label="改判区域"></select><button class="btn" id="aiMade">命中</button><button class="btn" id="aiMiss">未中</button><button class="btn" id="aiExclude">排除</button></div>
+      </div>
+      <div class="aiRow"><select id="aiSegments" aria-label="选择回放片段"></select><button class="textbtn" id="aiWhole">整段回放</button><button class="textbtn" id="aiRetry">重新分析</button></div>
+      <p class="note" id="aiStatus"></p>
+      <button class="btn full primary" id="aiSave">确认并同步到账号</button>
+      <p class="note">置信度反映画面证据，不能当作命中概率。低于 65% 的球需人工确认。请回看原片检查漏球，报告会随改判更新。</p>
+     </section>
+    </div>
+   </div>
+  </article>
   <article class="card">
    <div class="title"><h2 data-icon="film">本机录像 <span id="clipCount" class="count">0</span></h2><button class="textbtn" id="manifest" data-icon="download">导出区域清单</button></div>
-   <p class="note">下载本场所有视频及一次区域清单，放在电脑同一目录后即可离线判球。「试传本段」保留原片。常规上传核验成功后移除本机视频，保留清单。</p>
+   <p class="note">获得授权并完成判球的片段可在上方回看。旧录像可下载后离线判球。「试传本段」保留原片。常规上传核验成功后移除本机视频，保留清单。</p>
    <div class="between libraryTools"><select id="library" aria-label="选择录像场次"></select><button class="textbtn" id="reloadClips" data-icon="flip">刷新</button></div>
    <div id="eventsLog" class="note"></div><div id="clips"></div>
   </article>
@@ -1479,6 +1547,11 @@ function createStore(getStorage, cfg) {
   get demo(){return demo},get warning(){return demo?'':problem},get theme(){return preferences.theme},
   setTheme(v){preferences.theme=v;try{storage?.setItem(cfg.key+'.theme',v)}catch{}},
   backup(){return locked&&!demo?raw:JSON.stringify(source(),null,2)},
+  applyReview(doc){
+   if(!this.ready||key!==cfg.key+'.account.'+new URL(cfg.supabase.url).hostname.split('.')[0]+'.'+doc.owner)
+    throw Error('当前账号不匹配。');
+   return change((d,t)=>{mergeReview(d,t,doc);validate(d)});
+  },
   preview,merge,csv,backupState,noteBackup,clear,useAccount,guestData,receive,
   get key(){return key},get ready(){return !!storage&&!locked&&!demo},
   get locked(){return locked&&!demo},
@@ -1823,6 +1896,7 @@ function rowsHTML(list){
 }
 function editShot(id){
  const r=store.rows().find(r=>r.id===id);if(!r)return;
+ if(r.tags?.includes('AI 判球')&&r.attempted===1&&canUpload())return videoReview.open(r.sessionId,r.id);
  const draft={...r,tags:tagList(r),custom:!CONFIG.attempts.includes(r.attempted)};
  dialog('编辑记录','<div class="between" style="margin-bottom:14px"><select id="editZone" aria-label="投篮区域">'+CONFIG.zones.map(z=>'<option value="'+z.id+'">'+z.name+'</option>').join('')+'</select><button class="textbtn danger" id="deleteRow">'+icon('bin')+'删除本组</button></div><div id="editForm" class="formBody"></div>');
  $('editZone').value=r.zoneId;$('editZone').onchange=e=>draft.zoneId=e.target.value;
@@ -1891,6 +1965,10 @@ function renderHistory(){
  $('history').innerHTML='<div class="pagetop"><button class="textbtn" id="backHistory">'+icon('back')+'全部训练</button><button class="textbtn danger" id="deleteSession" '+(!s.endedAt?'hidden':'')+'>'+icon('bin')+'删除本次训练</button></div>'+
  '<div class="card"><div class="between"><h2>'+when(s.startedAt,true)+'</h2><button class="textbtn orange" id="openAnalysis">查看分析'+icon('next')+'</button></div><p class="muted small">训练时长 '+duration(store.elapsed(s))+' · '+s.count+' 组</p></div>'+
  '<div class="card summary"><div><b>'+pct(s.rate)+'</b><span>命中率</span></div><div><b>'+s.made+'</b><span>命中数</span></div><div><b>'+s.attempted+'</b><span>出手数</span></div><div><b>'+s.count+'</b><span>完成组数</span></div></div><article class="card detailCard"><div class="title"><h2>'+icon('list')+'训练明细</h2></div>'+rowsHTML(store.rows(s.id))+'</article>';
+ if(canUpload()&&store.rows(s.id).some(r=>r.tags?.includes('AI 判球'))){
+  const replay=document.createElement('button');replay.className='btn outline';replay.textContent='逐球回看与改判';
+  replay.onclick=()=>videoReview.open(s.id);$('history').querySelector('.summary').after(replay);
+ }
  $('backHistory').onclick=()=>{ui.session=null;go('history')};
  $('openAnalysis').onclick=()=>{ui.period=s.id;ui.anZone=null;ui.trendZone=null;go('analysis')};
  $('deleteSession').onclick=()=>confirmAction('删除这次训练？','将移除该次训练及其全部 '+s.count+' 组记录。','确认删除',()=>{store.remove(s.id,true);ui.session=null;render();notify('已删除该次训练')},true);
@@ -2097,7 +2175,7 @@ function createCloud(cfg,store,events){
  const storageName=project?cfg.key+'.auth.'+project.ref:'';
  const validCode=value=>/^[a-zA-Z0-9._~-]{12,1024}$/.test(value||'');
  let handoff='',authProblem='',checkingUser=false,recovery=false,reauth=false;
- let access='unknown',accessTask=null,accessChecked=0;
+ let access='unknown',accessTask=null,accessChecked=0,analysisAvailable=false;
  const home=()=>location.origin+location.pathname.replace(/\/index\.html$/,'/');
  const isWeb=()=>location.protocol==='https:'||['localhost','127.0.0.1'].includes(location.hostname);
  const expiredLogin='这封邮件的验证已失效。链接可能已用过、被邮箱预先打开或已过期。请用密码登录，或只申请一封新邮件。';
@@ -2312,7 +2390,7 @@ function createCloud(cfg,store,events){
   }
   if(!user&&!identity&&store.key===cfg.key)return;
   const next=user?keyFor(user):cfg.key;
-  access='unknown';accessChecked=0;accessTask=null;
+  access='unknown';analysisAvailable=false;accessChecked=0;accessTask=null;
   if(!user){reauth=false;recovery=false}
   epoch++;clearTimeout(timer);known.clear();checked=false;pending=false;rerun=false;state.last=0;
   const changed=store.key!==next;
@@ -2477,7 +2555,13 @@ function createCloud(cfg,store,events){
      headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:'{}'});
     if(r.status===403)value='denied';
     else if(r.status===401)value='expired';
-    else if(r.ok&&(await r.json()).connected===true)value='allowed';
+    else if(r.ok){
+     const result=await r.json();
+     if(at===epoch&&result.connected===true){
+      value='allowed';analysisAvailable=!!result.capacity;
+      videoReview.setCapacity(result.capacity);
+     }
+    }
    }catch{}finally{clearTimeout(timeout)}
    if(at!==epoch||identity?.id!==uid)return false;
    const previous=access;
@@ -2523,7 +2607,7 @@ function createCloud(cfg,store,events){
  return {init,diagnose,signIn,logout,schedule,sync,reconnect,uploadToken,fromPaste,pushProfile,requestClosure,
   get busy(){return !!(task||savingProfile||closing)},
   authenticate,changePassword,sendSecurityCode,checkAccess,clearAuthMessage,waitMail,handleReturn,
-  get access(){return access},get recovery(){return recovery},get needsCode(){return reauth},
+  get analysisAvailable(){return analysisAvailable},get access(){return access},get recovery(){return recovery},get needsCode(){return reauth},
   get handoff(){return handoff},
   get project(){return project},get user(){return identity},get state(){return state},get pending(){return pending}};
 }
@@ -2543,7 +2627,7 @@ const cloud=createCloud(CONFIG,store,{
  },
  access(){
   syncNotice();uploadControls();renderClips();
-  if(cloud.access==='allowed')pump();
+  if(cloud.access==='allowed'){pump();if(ui.page==='video')videoReview.refresh()}else videoReview.reset();
  },
  refresh(){
   if($('merge')){closeDialog();notify('云端记录已更新，请重新预览。')}
@@ -2581,7 +2665,7 @@ function syncNotice(){
  }
 }
 function accountLocked(){
- return recBusy()||!!rec.pending||!!rec.emergency.size;
+ return recBusy()||!!rec.pending||!!rec.emergency.size||videoReview.busy;
 }
 function passwordField(id,label,existing=false,optional=false){
  const min=existing?'':' minlength="'+CONFIG.supabase.minPassword+'"';
@@ -2875,7 +2959,7 @@ const sessionVideos=(sid=rec.sid)=>rec.meta.filter(m=>m.sessionId===sid&&!m.dele
 const canView=owner=>owner===store.key||owner===CONFIG.key&&!store.demo;
 const fileBase=m=>m.sessionId+'_'+String(m.segmentIndex).padStart(4,'0')+'_'+m.startedAt;
 function metaJSON(m){
- const {owner,state,attempts,nextRetry,error,queuedFor,verifiedAt,keepLocal,...data}=m;
+ const {astraEligible,owner,state,attempts,nextRetry,error,queuedFor,verifiedAt,keepLocal,analyze,remoteMetaSize,...data}=m;
  return {...data,interruptions:rec.events.filter(e=>e.sessionId===m.sessionId&&e.segmentIndex===m.segmentIndex)
     .map(({owner,...e})=>e)};
 }
@@ -2890,8 +2974,8 @@ function videoZone(id){
 function videoStats(){
  $('clipMeter').hidden=!rec.current;
  const ms=rec.current?Math.max(0,performance.now()-rec.current.clock):0;
- const seconds=Math.max(0,Math.ceil((vc.segmentMs-ms)/1000));
- if(rec.current)$('clipMeter').firstElementChild.style.width=Math.min(100,ms/vc.segmentMs*100)+'%';
+ const seconds=Math.max(0,Math.ceil(((rec.current?.astraEligible?29000:vc.segmentMs)-ms)/1000));
+ if(rec.current)$('clipMeter').firstElementChild.style.width=Math.min(100,ms/(rec.current.astraEligible?29000:vc.segmentMs)*100)+'%';
  const elapsed=duration(rec.elapsed+ms);
  $('recorded').textContent=elapsed;$('leftTime').textContent=duration(seconds*1000);
  $('savedCount').textContent=sessionVideos().length+' 段';
@@ -2978,7 +3062,7 @@ function recorderFor(stream){
 function beginSegment(){
  if(!rec.stream||document.hidden||store.key!==rec.scope)throw Error('页面已离开或资料库改变。');
  const recorder=recorderFor(rec.stream),startedAt=Date.now(),segmentIndex=++rec.part;
- const m={id:newId(),sessionId:rec.sid,segmentIndex,startedAt,clock:performance.now(),recorder,
+ const m={id:newId(),astraEligible:$('aiEnabled').checked,sessionId:rec.sid,segmentIndex,startedAt,clock:performance.now(),recorder,
    owner:rec.scope,parts:[],zones:[{segmentIndex,offsetSec:0,zoneId:ui.record.zoneId}],
    trainingElapsedMs:store.current()?.id===rec.sid?store.elapsed(store.current()):rec.elapsed,
    specs:rec.stream.getVideoTracks()[0].getSettings?.()||{},interruption:null};
@@ -2990,7 +3074,7 @@ function beginSegment(){
  };
  recorder.start(2000);
  rec.current=m;rec.active=true;rec.resume=false;
- m.timer=setTimeout(()=>finishPart(true),vc.segmentMs);
+ m.timer=m.astraEligible?setTimeout(()=>stopCamera('Astra 试拍已结束，请确认上传。'),29000):setTimeout(()=>finishPart(true),vc.segmentMs);
  showCamera();wake();
 }
 // 分段时立即启动下一个编码器，旧段在 stop 事件到达后异步入库。
@@ -3009,12 +3093,12 @@ async function persistClip(m){
  const type=(m.recorder.mimeType||m.parts[0]?.type||'video/mp4').split(';')[0].toLowerCase();
  const blob=new Blob(m.parts,{type});m.parts=[];
  const t=stamp(m.startedAt);
- const meta={id:m.id,sessionId:m.sessionId,owner:m.owner,segmentIndex:m.segmentIndex,
+ const meta={id:m.id,astraEligible:m.astraEligible,sessionId:m.sessionId,owner:m.owner,segmentIndex:m.segmentIndex,
   startedAt:m.startedAt,endedAt:m.endedAt,durationMs:m.durationMs,trainingElapsedMs:m.trainingElapsedMs,
   zones:m.zones,interruption:m.interruption,type,size:blob.size,name:fileBase(m)+(type==='video/webm'?'.webm':'.mp4'),
   width:m.specs.width,height:m.specs.height,fps:m.specs.frameRate,bitrate:m.recorder.videoBitsPerSecond||vc.bitrate,
   createdAt:t,updatedAt:stamp(Date.now()),deletedAt:null,state:'local',attempts:0,nextRetry:0};
- if(rec.auto&&canUpload()&&m.owner===store.key){meta.state='queued';meta.queuedFor=cloud.user.id}
+ if(rec.auto&&canUpload()&&m.owner===store.key){meta.state='queued';meta.queuedFor=cloud.user.id;meta.analyze=wantsAI(meta)}
  try{
   if(!blob.size){videoNote('本段未收到有效画面，请检查摄像头。');return}
   await videoStore.save(meta,blob);
@@ -3066,7 +3150,7 @@ async function startVideo(resume=false){
    if(document.hidden||!rec.stream||rec.scope!==store.key)return;
    try{localStorage.setItem(CONFIG.key+'.filmed.'+s.id,'1')}catch{}
   }
-  beginSegment();videoNote('每 5 分钟独立保存一段。切换位置请更新当前区域，整场保持机位不变。');
+  beginSegment();videoNote(rec.current?.astraEligible?'Astra 试拍中 · 约 29 秒后停止。请保持篮筐入镜并手动换区。':'每 5 分钟独立保存一段。切换位置请更新当前区域，整场保持机位不变。');
   reloadLibrary();
  }catch(e){videoNote(e.message||'录制失败，请重试。');releaseCamera()}
  finally{rec.starting=false;showCamera()}
@@ -3126,7 +3210,7 @@ function renderClips(){
   let el=$('clip-'+m.id);
   if(!el){
    el=document.createElement('div');el.id='clip-'+m.id;el.className='clip';el.dataset.id=m.id;
-   el.innerHTML='<div class="clip-info"><b></b><div class="small muted"></div></div><button class="btn" data-action="play">回放</button><button class="btn" data-action="file">视频</button><button class="btn" data-action="meta">清单</button><button class="round danger" aria-label="移除本段" data-action="remove">'+icon('bin')+'</button><button class="btn outline" data-action="trial">试传本段 · 保留本机</button><video controls playsinline hidden></video>';
+   el.innerHTML='<div class="clip-info"><b></b><div class="small muted"></div></div><button class="btn" data-action="play">回放</button><button class="btn" data-action="file">视频</button><button class="btn" data-action="meta">清单</button><button class="round danger" aria-label="移除本段" data-action="remove">'+icon('bin')+'</button><button class="btn outline" data-action="trial">试传本段 · 保留本机</button><button class="btn outline" data-action="ai">云端判球</button><video controls playsinline hidden></video>';
    root.prepend(el);
   }
   const sent=m.state==='sent',emergency=rec.emergency.has(m.id),busy=rec.pending===m.id;
@@ -3141,6 +3225,10 @@ function renderClips(){
     b.hidden=emergency||!canUpload()||m.state!=='local';
     b.disabled=!!rec.pending;
    }
+   if(b.dataset.action==='ai'){
+    b.hidden=!m.analyze||!(sent||m.state==='tested')||!canUpload()||m.queuedFor!==cloud.user.id;
+    b.textContent=m.analyze?'查看判球':'云端判球';
+   }
    if(b.dataset.action==='file')b.textContent='下载视频';
   });
   if(sent&&rec.urls.has(m.id)){
@@ -3153,6 +3241,9 @@ $('clips').onclick=async e=>{
  const b=e.target.closest('[data-action]');if(!b)return;
  const el=b.closest('.clip'),id=el.dataset.id,m=rec.meta.find(r=>r.id===id);if(!m)return;
  const action=b.dataset.action;
+ if(action==='ai'){
+  if(m.analyze)return videoReview.open(m.sessionId);return;
+ }
  if(action==='trial')return testOne(m);
  if(action==='meta')return downloadBlob(jsonBlob(metaJSON(m)),fileBase(m)+'.json');
  if(action==='remove')return confirmAction('移除第 '+m.segmentIndex+' 段？','本机视频和对应清单将无法找回，已上传的云端文件不受影响。','确认移除',async()=>{
@@ -3180,6 +3271,9 @@ $('reloadClips').onclick=()=>{reloadLibrary();space()};
 const signAPI=vc.uploadBase?vc.uploadBase.replace(/\/$/,'')+'/api/upload-url':'';
 const canUpload=()=>!!(signAPI&&cloud.user&&cloud.access!=='denied'&&!store.demo&&cloud.project?.url===CONFIG.supabase.url);
 let pumpTimer,worker=false,checkingStorage=false;
+function wantsAI(m){
+ return !!(m.owner===store.key&&m.astraEligible&&$('aiEnabled').checked&&videoReview.eligible(m));
+}
 const waitingClip=m=>!m.deletedAt&&!['sent','tested'].includes(m.state)&&!rec.emergency.has(m.id);
 function uploadResult(message,good=false){
  const el=$('uploadResult');el.className='note '+(good?'good':'danger');el.textContent=message;
@@ -3214,18 +3308,18 @@ async function policy(auto){
 }
 $('strategy').onchange=async e=>{
  if(e.target.value==='auto'){
-  uploadControls();confirmAction('每段录完立即上传？','新录像和区域清单将使用当前网络上传到私人存储桶，可能使用移动流量。刷新后新录制默认手动上传，已排队的任务保留。','开启',()=>policy(true));
+  uploadControls();confirmAction('每段录完立即上传？','新录像和区域清单将按所选判球设置上传到私人存储桶，可能使用移动流量。刷新后新录制默认手动上传，已排队的任务保留。','开启',()=>policy(true));
  }else policy(false).catch(()=>notify('暂停队列失败，请重试。'));
 };
 $('uploadAll').onclick=()=>{
  if(!canUpload())return;
- confirmAction('上传全部待传录像？','请确认已连接 Wi-Fi。将上传当前账号和本机未登录时的待传视频及区域清单，两份文件都成功后才移除本机视频。','确认上传',async()=>{
+ confirmAction('上传全部待传录像？','请确认已连接 Wi-Fi。'+($('aiEnabled').checked?'本次符合 Astra 规则的 '+rec.meta.filter(m=>waitingClip(m)&&wantsAI(m)).length+' 段将申请判球，未授权或超时长片段仅上传。':'仅上传。')+'将上传当前账号和本机未登录时的待传视频及区域清单，两份文件都成功后才移除本机视频。','确认上传',async()=>{
   try{
    if(!canUpload())return;
    const uid=cloud.user.id;
    for(const m of rec.meta.filter(waitingClip)){
     if(cloud.user?.id!==uid)break;
-    await videoStore.patch(m.id,{state:'queued',queuedFor:uid,keepLocal:false,attempts:0,nextRetry:0,error:null});
+    await videoStore.patch(m.id,{state:'queued',queuedFor:uid,analyze:wantsAI(m),keepLocal:false,attempts:0,nextRetry:0,error:null});
    }
    await reloadLibrary();pump();
   }catch{notify('暂时无法加入队列，录像仍在本机。')}
@@ -3238,6 +3332,8 @@ async function uploadAPI(route,uid,body,signal){
  const res=await fetch(signAPI.slice(0,signAPI.lastIndexOf('/')+1)+route,{
   method:'POST',signal,redirect:'error',credentials:'omit',referrerPolicy:'no-referrer',
   headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(body)});
+ if(!res.ok&&route.startsWith('analysis/')&&res.status===409)throw Error('报告或录像已变化，请刷新后重新核对。');
+ if(!res.ok&&route.startsWith('analysis/')&&[404,503].includes(res.status))throw Error('分析服务或记录暂不可用，请稍后刷新。');
  if(!res.ok)throw Error(({400:'录像资料格式不正确',401:'登录已失效，请重新登录',403:'请核对账号 UID 和网页来源',409:'云端文件大小或类型不匹配',
   429:'请求较多，稍后再试',503:'请核对 R2 桶名、密钥和访问权限'})[res.status]||'后台响应异常 '+res.status);
  return res.json();
@@ -3252,6 +3348,7 @@ $('checkUpload').onclick=async()=>{
  checkingStorage=true;uploadControls();uploadResult('正在核对账号和存储桶…',true);
  try{
   const r=await uploadAPI('storage-check',uid,{},ctrl.signal);
+  if(uid===cloud.user?.id)videoReview.setCapacity(r.capacity);
   if(r.version!==2||!r.connected)throw Error('请检查后台版本');
   if(uid===cloud.user?.id){
    uploadResult('账号与存储桶已连通。请录 10 秒，在录像库点「试传本段」验证写入。',true);
@@ -3263,10 +3360,10 @@ $('checkUpload').onclick=async()=>{
 function testOne(m){
  if(!canUpload()||m.state!=='local'||rec.pending)return;
  const uid=cloud.user.id;
- confirmAction('试传第 '+m.segmentIndex+' 段？','仅上传所选的 '+mb(m.size)+' 视频和区域清单。云端会保存一份，本机也会保留。请连接 Wi-Fi 并保持网页打开。','开始试传',async()=>{
+ confirmAction('试传第 '+m.segmentIndex+' 段？','仅上传所选的 '+mb(m.size)+' 视频和区域清单。云端会保存一份，本机也会保留。'+(wantsAI(m)?'将发送给 OpenAI 判球。':'此段仅上传。')+'请连接 Wi-Fi 并保持网页打开。','开始试传',async()=>{
   if(!canUpload()||uid!==cloud.user.id||rec.pending)return;
   try{
-   await videoStore.patch(m.id,{state:'queued',queuedFor:uid,keepLocal:true,attempts:0,nextRetry:0,error:null});
+   await videoStore.patch(m.id,{state:'queued',queuedFor:uid,analyze:wantsAI(m),keepLocal:true,attempts:0,nextRetry:0,error:null});
    uploadResult('已加入试传队列，联网后开始。',true);await reloadLibrary();pump();
   }catch{notify('未能加入试传队列，原片仍在本机。')}
  });
@@ -3345,13 +3442,19 @@ $('probeR2').onclick=()=>{
 };
 async function transfer(m){
  const blob=await videoStore.file(m.id);if(!blob||blob.size!==m.size)throw Error('文件不可用');
- const extra=jsonBlob(metaJSON(m));
- const body={sessionId:m.sessionId,segmentIndex:m.segmentIndex,startedAt:m.startedAt,type:m.type,size:m.size,metadataSize:extra.size};
+ const consent=m.analyze?'astra-v1':undefined;
+ const extra=jsonBlob({...metaJSON(m),consent});
+ const body={sessionId:m.sessionId,segmentIndex:m.segmentIndex,startedAt:m.startedAt,type:m.type,size:m.size,metadataSize:extra.size,consent,analyze:m.analyze===true};
  const ctrl=new AbortController(),alarm=setTimeout(()=>ctrl.abort(),vc.timeoutMs);
  try{
-  await putPair(m.queuedFor,body,blob,extra,ctrl,()=>queueable(m));
+  const ack=await putPair(m.queuedFor,body,blob,extra,ctrl,()=>queueable(m));
+  if(body.analyze&&!ack.analysis)throw Error('分析任务未确认，请检查服务。原片已保留');
+  if(body.analyze){
+   $('aiEnabled').checked=false;
+   if(ui.page==='video')videoReview.refresh(m.sessionId);
+  }
   const now=stamp(Date.now());
-  const saved=await videoStore.patch(m.id,{state:m.keepLocal?'tested':'sent',uploadedAt:now,verifiedAt:now,error:null,nextRetry:0},!m.keepLocal);
+  const saved=await videoStore.patch(m.id,{state:m.keepLocal?'tested':'sent',uploadedAt:now,verifiedAt:now,remoteMetaSize:extra.size,error:null,nextRetry:0},!m.keepLocal);
   if(saved&&m.keepLocal){
    uploadResult('试传成功 · 云端已核验视频和清单的大小及类型，本机已保留。',true);
    notify('试传成功，原片仍在本机。');
@@ -3386,6 +3489,7 @@ async function pump(){
  finally{worker=false;uploadControls()}
 }
 function videoAccountChange(){
+ videoReview.reset();
  uploadResult('');$('probeR2').hidden=true;
  if(recBusy())stopCamera('资料库发生变化，已停止录制。');
  rec.auto=false;rec.sid=null;rec.library=null;rec.elapsed=0;rec.meta=[];rec.events=[];
@@ -3407,6 +3511,7 @@ async function initRecorder(){
 }
 function videoPage(){
  if(ui.page!=='video')return;
+ videoReview.refresh();
  if(rec.first){
   rec.first=false;
   dialog('开始拍摄前','<p>请把手机固定在三脚架上，确保画面同时看得到篮筐和投篮的人。开拍后请勿移动或旋转手机。</p><p class="insight">户外连续录像会发热、耗电，建议接充电宝、避免暴晒。每 5 分钟约 75 MB，请留足空间并保持页面在前台。</p><div class="actions"><button class="btn primary" id="tripodOK">知道了</button></div>');
@@ -3493,7 +3598,7 @@ function privacyDialog(){
  const u=cloud.user,requested=!store.demo&&athlete.request(u);
  dialog('隐私与账号','<div class="legal"><p class="note">投篮热区追踪器 · '+CONFIG.privacyDate+' 更新</p>'+
  '<h3>训练数据</h3><p>访客记录和档案保存在当前浏览器。登录后，邮箱、运动员档案、训练时间、区域、进球数、体感和标签随账号保存在 Supabase。云端以账号隔离。访客训练需要你确认才合并。</p>'+
- '<h3>摄像头和录像</h3><p>点开摄像头后才申请权限，只录画面。分段视频和区域时间线保存在本机。默认手动上传，开启自动上传后，获授权的账号会把文件传至私有存储桶。服务端验证身份后签发临时上传地址。当前网页不会自动把视频送去做 AI 分析。</p>'+
+ '<h3>摄像头和录像</h3><p>点开摄像头后才申请权限，只录画面。分段视频和区域时间线保存在本机。默认手动上传，开启自动上传后，获授权的账号会把文件传至私有存储桶。服务端验证身份后签发临时上传地址。勾选授权后，新录制且符合条件的训练视频会临时上传至 OpenAI Files，通过 GPT‑6.3 Astra 分析。服务端不发送账号和换区清单，推理请求关闭结果存储，结束后请求删除临时文件，并为文件设置一小时到期时间。服务商的安全日志保留规则仍适用。判球结果、置信度和改判保存在私有桶，回放使用临时链接。确认同步后，逐球记录写入当前训练账号。删除本机录像或训练记录不会删除桶中的文件和报告。</p>'+
  '<h3>离线使用</h3><p>设备会缓存网页、图标、图表和登录组件。站点由 GitHub Pages 托管，组件由 jsDelivr 提供，验证和上传使用 Supabase、Cloudflare 服务。联网时这些服务会收到必要的网络请求信息。页面没有广告跟踪。</p>'+
  '<h3>保存与删除</h3><p>记录保留至你删除。同步删除会保留删除标记和记录内容，防止旧设备恢复记录。清除网站数据会丢失本机记录和未上传录像。退出登录只切换资料库，在公用设备上请先备份后清除网站数据。</p>'+
  '<button class="btn full" data-settings>备份与数据管理</button>'+
@@ -3682,6 +3787,7 @@ function render(){
 }
 function go(page){
  if($('dialog').classList.contains('fast'))closeDialog();
+ if(ui.page==='video'&&page!=='video')videoReview.leave();
  ui.page=page;render();window.scrollTo(0,0);if(page==='video')videoPage();
 }
 document.addEventListener('click',e=>{
@@ -3705,6 +3811,13 @@ window.addEventListener('storage',e=>{
 $('navigation').innerHTML=nav.map(([id,i,name])=>'<button data-go="'+id+'">'+icon(i)+name+'</button>').join('');
 document.querySelectorAll('[data-icon]').forEach(el=>el.insertAdjacentHTML('afterbegin',icon(el.dataset.icon)));
 document.querySelectorAll('.legend').forEach(el=>el.innerHTML=legend());
+</script>
+<script src="./review.js"></script>
+<script>
+const videoReview=typeof startReview==='function'?startReview():{
+ busy:false,setCapacity(){},eligible(){return false},reset(){},leave(){},open(){notify('请联网更新判球组件。')},
+ refresh(){$('aiNote').textContent='判球组件加载失败，请联网刷新。'}
+};
 applyTheme();initRecorder();render();setInterval(tick,1000);
 if(!loginReturn.returned&&['#me','#analysis','#video','#history'].includes(location.hash)){
  const route=location.hash.slice(1);try{history.replaceState(null,'',location.pathname+location.search)}catch{}go(route);

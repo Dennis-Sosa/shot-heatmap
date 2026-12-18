@@ -1,12 +1,12 @@
 'use strict';
 /* 每次发布同步修改 index.html 与这里的版本号。仅托管本应用的公开静态内容。 */
-const RELEASE='5.0.0';
+const RELEASE='5.1.0';
 const base=self.registration.scope;
 const prefix='shot-heatmap:'+new URL(base).pathname+':';
 const current=prefix+RELEASE;
 const here=path=>new URL(path,base).href;
 const index=here('index.html');
-const core=['index.html','manifest.webmanifest','icons/180.png','icons/192.png','icons/512.png','icons/maskable.png','icons/ball.svg','qr.png'].map(here);
+const core=['index.html','review.js','manifest.webmanifest','icons/180.png','icons/192.png','icons/512.png','icons/maskable.png','icons/ball.svg','qr.png'].map(here);
 // 第三方资源锁定版本及完整性。网络受限时只影响云服务或图表，训练页仍可安装。
 const vendors=new Map([
  ['https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js','sha384-jb8JQMbMoBUzgWatfe6COACi2ljcDdZQ2OxczGA3bGNeWe+6DChMTBJemed7ZnvJ'],
