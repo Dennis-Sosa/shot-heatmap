@@ -1,0 +1,1304 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f5f5f6">
+<title>投篮热区追踪器</title>
+<script>
+'use strict';
+// 可调参数集中在这里。分区坐标均以面向篮筐的 600 × 400 半场为准，id 用作稳定的存储键。
+const CONFIG = {
+  key:'shotTracker.v1', schema:1, chartUrl:'https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js',
+  zones:[
+    {id:'lc',name:'左底角三分',label:'左底角',x:46,y:83,path:'M0 0H86V155H0Z'},
+    {id:'ls',name:'左侧近投',label:'左近投',x:153,y:67,path:'M86 0H220V128H86Z'},
+    {id:'rim',name:'篮下',label:'篮下',x:300,y:96,path:'M220 0H380V128H220Z'},
+    {id:'rs',name:'右侧近投',label:'右近投',x:447,y:67,path:'M380 0H514V128H380Z'},
+    {id:'rc',name:'右底角三分',label:'右底角',x:554,y:83,path:'M514 0H600V155H514Z'},
+    {id:'lm',name:'左侧中投',label:'左中投',x:161,y:189,path:'M86 128H220V264Q125 230 86 155Z'},
+    {id:'ft',name:'罚球线',label:'罚球线',x:300,y:214,path:'M220 128H380V264Q300 294 220 264Z'},
+    {id:'rm',name:'右侧中投',label:'右中投',x:439,y:189,path:'M380 128H514V155Q475 230 380 264Z'},
+    {id:'lw',name:'左翼三分',label:'左翼三分',x:102,y:294,path:'M0 155H86Q125 230 220 264L147 400H0Z'},
+    {id:'top',name:'弧顶三分',label:'弧顶三分',x:300,y:334,path:'M220 264Q300 294 380 264L453 400H147Z'},
+    {id:'rw',name:'右翼三分',label:'右翼三分',x:498,y:294,path:'M514 155H600V400H453L380 264Q475 230 514 155Z'}
+  ],
+  initialZone:'top', attempts:[5,10,15,20], initialAttempts:10, maxAttempts:999, keypadMax:20,
+  heat:[{from:0,color:'#69aafa',ink:'#104d96'}, {from:40,color:'#ffca51',ink:'#754100'}, {from:60,color:'#ff713d',ink:'#962c08'}],
+  minutes:[0,10,20,30,45], minShots:10,
+  rpe:[{value:2,label:'轻松',color:'#74d7ab'},{value:4,label:'适中',color:'#afdb78'},{value:6,label:'有点累',color:'#ffcf51'},{value:8,label:'很累',color:'#ff9753'},{value:10,label:'力竭',color:'#ff705c'}],
+  periods:[{key:'current',label:'本次'},{key:'7',label:'近7天'},{key:'30',label:'近30天'},{key:'all',label:'全部'}],
+  video:{segments:[15,30,60,120,300],initialSegment:60,bitrate:1700000,maxMB:160,uploadTimeout:90000,
+    formats:['video/mp4','video/webm;codecs=vp8','video/webm']}
+};
+</script>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{--bg:#f5f5f6;--card:#fff;--ink:#191b20;--sub:#636872;--dim:#81858f;--line:#e8e9ec;--soft:#f4f5f7;--border:#dadde2;--accent:#fb571c;--orange:#e74a0b;--wash:#fff2eb;--warn:#bf3737;--safe:#188358;--shadow:0 2px 5px #15181c03;--rad:19px;--gap:22px;--nav:0px;color-scheme:light}
+:root[data-mode="dark"]{--bg:#111214;--card:#1d1f23;--ink:#f3f4f5;--sub:#b6b9c1;--dim:#a2a7b2;--line:#32353b;--soft:#282b30;--border:#41454c;--orange:#ff824f;--wash:#3e2a21;--warn:#ff8989;--safe:#64d3a5;--shadow:none;color-scheme:dark}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif;-webkit-text-size-adjust:100%;font-variant-numeric:tabular-nums}
+button,input,select,a{font:inherit;color:inherit;touch-action:manipulation}
+button,select,a{cursor:pointer}
+button,a{display:inline-flex;align-items:center;justify-content:center;gap:7px;text-decoration:none;white-space:nowrap;border:0;background:none;border-radius:11px;font-weight:600;padding:0;min-height:44px;transition:background .14s,transform .12s,color .14s}
+button:not(:disabled):active,a:active{transform:scale(.97)}
+button:disabled{opacity:.46;cursor:default}
+button:focus-visible,select:focus-visible,a:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:3px solid #579df2;outline-offset:2px}
+input,select{min-width:0;background:var(--card);border:1px solid var(--border);border-radius:10px;min-height:46px;padding:7px 12px;font-size:16px;max-width:100%}
+input[type=number]{appearance:textfield;-moz-appearance:textfield}
+input::-webkit-inner-spin-button,input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+[hidden]{display:none!important}
+h1,h2,h3,p,figure{margin:0}
+h1{font-size:24px;letter-spacing:-.6px}
+h2{display:flex;align-items:center;gap:9px;font-size:19px;line-height:1.4;letter-spacing:-.4px}
+h3{font-size:16px}
+small,.small{font-size:13px}
+.muted,.note{color:var(--sub)}
+.note{font-size:13px;line-height:1.7}
+.orange{color:var(--orange)}
+.danger{color:var(--warn)}
+.icon{width:1.35em;height:1.35em;flex:none;vertical-align:middle;stroke:currentColor;fill:none;stroke-linejoin:round;stroke-linecap:round;stroke-width:1.85}
+h2 .icon{color:var(--accent);width:22px;height:22px;stroke-width:2.1}
+.wrap{max-width:1184px;margin:auto;padding:0 32px}
+.row,.between,.actions,.title{display:flex;align-items:center;gap:10px}
+.between,.title{justify-content:space-between}
+.title{margin-bottom:20px;min-height:38px}
+.stack{display:flex;flex-direction:column;gap:var(--gap)}
+.grow{flex:1;min-width:0}
+.topbar{background:var(--card);border-bottom:1px solid var(--line)}
+.bar{display:flex;height:74px;align-items:center;justify-content:space-between}
+.brand{display:flex;gap:10px;align-items:center;font-size:21px;font-weight:800;letter-spacing:-.7px}
+.logo{width:40px;height:40px;flex:none}
+nav{display:flex;height:100%;gap:36px}
+nav button{font-size:15px;border-radius:0;color:var(--sub);position:relative;gap:8px}
+nav button.active{color:var(--orange);font-weight:700}
+nav button.active:after{content:"";position:absolute;bottom:-1px;left:0;right:0;height:3px;border-radius:4px;background:var(--accent)}
+nav .icon{width:19px;height:19px;stroke-width:2}
+.round{width:44px;height:44px;border-radius:50%;flex:none;font-size:16px}
+.utilities{display:flex;gap:4px;align-items:center;justify-content:flex-end}
+.rule{width:1px;height:18px;background:var(--line);margin:0 5px}
+main.wrap{padding-top:26px;padding-bottom:calc(44px + var(--nav) + env(safe-area-inset-bottom))}
+.btn{padding:0 17px;background:var(--soft);min-height:46px;font-weight:650}
+.primary{background:var(--accent);color:#fff;min-height:52px;font-size:17px;border-radius:13px;font-weight:700}
+.primary .icon{stroke-width:2.4}
+.full{width:100%}
+.red{background:#cf3636;color:#fff}
+.outline{border:1px solid var(--border);background:var(--card)}
+.textbtn{color:var(--sub);font-size:14px;gap:5px;font-weight:500}
+.textbtn .icon{width:18px}
+.tag{font-size:12px;font-weight:600;color:var(--sub);background:var(--soft);padding:4px 9px;border-radius:7px}
+.card{border:1px solid var(--line);background:var(--card);padding:23px 25px;border-radius:var(--rad);box-shadow:var(--shadow);min-width:0}
+.grid{display:grid;grid-template-columns:1.23fr 1fr;gap:var(--gap);align-items:start}
+.banner{position:relative;overflow:hidden;isolation:isolate;background:linear-gradient(103deg,#1a1b20 0%,#24262c 63%,#16171b);border-radius:var(--rad);color:#fff;padding:23px 30px;display:flex;align-items:center;min-height:156px;gap:18px}
+.art{position:absolute;right:0;height:100%;width:auto;z-index:-1;pointer-events:none}
+.banner h2{font-size:18px;gap:12px;letter-spacing:0}
+.status{display:inline-flex;gap:6px;font-size:12px;align-items:center;color:#dcdee3;background:#ffffff14;padding:4px 10px;border:1px solid #ffffff12;border-radius:16px;font-weight:500}
+.status:before{content:'';width:6px;height:6px;border-radius:100%;background:#acafb6}
+.status.live:before{background:#53e2a7;box-shadow:0 0 0 3px #4bdb8822}
+.status.paused:before{background:#fc9b46}
+.stats{display:flex;align-items:center;gap:0;margin-top:17px}
+.stat{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:0 32px;min-width:118px}
+.stat:first-child{padding-left:0}
+.stat:last-child{padding-right:0}
+.stat+.stat:before{content:'';position:absolute;left:0;top:9px;height:39px;width:1px;background:#ffffff24}
+.stat b{font-size:34px;font-family:"Helvetica Neue",Arial,sans-serif;font-weight:700;line-height:1.12;letter-spacing:-1.2px}
+.stat:first-child b{color:#ff7238}
+.stat b em{font-size:.64em;font-style:normal;margin-left:2px}
+.stat span{font-size:13px;color:#c2c4cc}
+.stat i{font-style:normal;font-weight:400;font-size:.74em;color:#8f929a;margin:0 7px}
+.stat .icon{width:15px;height:15px;margin:-2px 4px 0 0}
+.sessionBtns{margin-left:clamp(2px,3vw,53px);gap:9px;flex-wrap:wrap}
+.sessionBtns button{border-radius:12px;min-height:44px;padding:0 19px;font-size:15px;background:white;color:#1c1e23}
+.sessionBtns .icon{width:16px;height:16px;fill:currentColor}
+.sessionBtns .finish{background:#34363b;color:#fff;border:1px solid #ffffff36;padding:0 14px}
+.segmented{background:var(--soft);padding:4px;border-radius:11px;display:flex;gap:2px}
+.segmented button{min-height:31px;font-size:13px;min-width:60px;padding:0 12px;border-radius:8px;color:var(--sub);position:relative}
+.segmented button:after{content:"";position:absolute;inset:-6px 0}
+.segmented button.active{background:var(--card);box-shadow:0 1px 4px #0b0d151b;color:var(--ink);font-weight:700}
+.court{position:relative;isolation:isolate;background:#f0d5af;aspect-ratio:1.5;border-radius:13px;overflow:hidden;color:#3b291c;user-select:none;-webkit-user-select:none}
+.court>svg,.labels{position:absolute;inset:0;width:100%;height:100%}
+.court path[data-zone]{cursor:pointer;stroke:transparent;stroke-width:1;transition:fill .16s}
+.labels{pointer-events:none}
+.zone{position:absolute;transform:translate(-50%,-50%);padding:0 9px;min-height:31px;line-height:1.2;gap:3px;font-size:14px;color:#513720;background:#fffcf2eb;border-radius:9px;box-shadow:0 1px 3px #5c30121c;pointer-events:auto;letter-spacing:-.2px}
+.zone:after{content:'';position:absolute;inset:-7px -2px}
+.zone:not(:disabled):active{transform:translate(-50%,-50%) scale(.97)}
+.zone.selected{background:#f55718;color:white;box-shadow:0 2px 6px #b1522244}
+.zone .icon{width:16px;height:16px;stroke-width:2.6}
+.zone.scored{display:flex;flex-direction:column;padding:5px 8px;font-size:11px;gap:0}
+.zone.scored b{font-size:17px;letter-spacing:-.5px}
+.zone.scored.selected{background:#fffcf2;box-shadow:0 0 0 2px #f55718,0 2px 6px #b1522244}
+.compactRate{display:none}
+@media(max-width:970px){
+ .zone.scored{padding:4px 5px}
+ .zone.scored b{font-size:15px}
+ .fullRate{display:none}
+ .compactRate{display:inline}
+}
+.legend{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:19px;margin:20px 0 1px;color:var(--sub);font-size:13px}
+.legend span{display:flex;align-items:center;gap:6px}
+.legend i{width:11px;height:11px;border-radius:3px}
+#entry{align-self:stretch;display:flex;flex-direction:column;scroll-margin-top:10px}
+#entry .title{margin-bottom:15px}
+.pin{color:var(--orange);font-size:14px;font-weight:600;gap:5px;min-height:36px;background:var(--wash);padding:0 10px;border-radius:9px;position:relative}
+.pin .icon{width:17px}
+.pin .icon:last-child{width:14px}
+.pin:after{position:absolute;content:'';inset:-4px 0}
+.formBody{display:flex;flex-direction:column;justify-content:space-between;gap:17px;flex:1}
+.fieldhead{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:9px;font-size:15px;font-weight:600;min-height:22px}
+.fieldhead small{font-weight:400;color:var(--dim);margin-left:6px}
+.fieldhead strong{font-size:15px;color:var(--orange)}
+.tiles,.faces,.keyboard{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.tiles button,.keyboard button,.faces button{background:var(--soft);border:1.5px solid transparent;height:45px;min-width:0;border-radius:10px;font-size:18px;font-weight:600}
+.tiles button:last-child{font-size:14px}
+button.selectedKey,.faces button.selectedKey{border-color:var(--accent);color:var(--orange);background:var(--wash)}
+.keyboard{grid-template-columns:repeat(6,1fr)}
+.keyboard button{height:46px;font-size:19px}
+@media(min-width:420px){.keyboard.seven{grid-template-columns:repeat(7,1fr)}}
+.keyboard button.selectedKey{background:var(--accent);border-color:var(--accent);color:#fff}
+.keyboard .erase{background:transparent;color:var(--sub);border:1px solid var(--line)}
+.faces button{font-size:12px;gap:5px;color:var(--sub);font-weight:500;display:flex;flex-direction:column;height:65px;background:transparent;border-color:var(--line)}
+.face{width:26px;height:26px}
+.stepper{display:grid;grid-template-columns:56px 1fr 56px;gap:10px;margin-top:10px}
+.stepper input{width:100%;text-align:center;font-size:23px;font-weight:600}
+.formBody .primary{margin-top:1px}
+.detailCard{padding-top:17px;padding-bottom:15px}
+.detailCard .title{margin-bottom:8px}
+.count{font-size:13px;letter-spacing:0;background:var(--soft);color:var(--sub);padding:2px 9px;border-radius:7px}
+.empty{display:flex;padding:22px 0 20px;justify-content:center;align-items:center;gap:8px;color:var(--dim);font-size:14px}
+.empty.big{min-height:205px;text-align:center;flex-direction:column;padding:24px 12px;gap:12px}
+.empty.big>.icon{width:38px;height:38px;color:var(--dim)}
+.empty.big h3{color:var(--ink)}
+.listrow{display:flex;align-items:center;gap:14px;padding:12px 0;border-top:1px solid var(--line)}
+.listrow strong{font-size:16px}
+.listrow .num{font-size:14px;color:var(--sub);width:52px}
+.listrow .rate{min-width:67px;text-align:right;font-weight:700}
+.listrow .score{width:73px;text-align:right}
+.listrow .mood{width:105px;display:flex;align-items:center;gap:7px;color:var(--sub);font-size:14px}
+.listrow .face{width:21px;height:21px}
+.listrow .round{color:var(--sub)}
+.busybar{display:flex;background:var(--wash);border:1px solid var(--accent);padding:8px 16px;border-radius:12px;margin-bottom:16px;align-items:center;justify-content:space-between;gap:10px;color:var(--orange);font-size:14px}
+#warning{white-space:pre-line}
+.pagetop{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}
+.summary{display:grid;grid-template-columns:repeat(4,1fr);padding:20px}
+.summary>div{display:flex;flex-direction:column;padding:0 24px;gap:4px}
+.summary>div+div{border-left:1px solid var(--line)}
+.summary b{font-size:26px}
+.summary span{font-size:14px;color:var(--sub)}
+.summary>div:first-child b{color:var(--orange)}
+.historyRow{width:100%;text-align:left;white-space:normal;justify-content:space-between;gap:14px;padding:16px 6px;border-radius:0}
+.historyRow+.historyRow{border-top:1px solid var(--line)}
+.historyRow .muted{font-size:13px;font-weight:400;margin-top:3px}
+.historyRow .icon{color:var(--dim)}
+.histRate{font-size:21px;letter-spacing:-.5px}
+.chart{height:205px;position:relative;margin:0 0 15px}
+table{width:100%;text-align:right;border-collapse:collapse;font-size:14px}
+th,td{padding:10px 3px;border-bottom:1px solid var(--line)}
+th{font-size:13px;color:var(--sub);font-weight:500}
+td:first-child,th:first-child{text-align:left}
+tr:last-child td{border:none}
+.insight{font-size:14px;color:var(--sub);background:var(--soft);border-radius:12px;padding:13px 15px;margin-top:17px;line-height:1.75}
+.insight b{color:var(--ink)}
+#anZone{margin:17px 0 0;min-height:48px;display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--soft);padding:10px 13px;border-radius:10px;font-size:14px}
+@supports not (aspect-ratio:1){.court:before,#videoStage:before{content:'';display:block;padding-top:72%}}
+#videoStage{aspect-ratio:16/10;border-radius:14px;background:#17181c;overflow:hidden;position:relative;display:flex;align-items:center;justify-content:center;color:white}
+video{max-width:100%;display:block;border-radius:12px;background:#121316}
+#preview{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#videoTip{text-align:center;position:relative;font-size:14px;color:#c9cbd2}
+#videoTip .icon{width:42px;height:42px;margin:0 auto 12px;display:block}
+#recordBar{position:absolute;top:12px;left:12px;background:#0009;padding:5px 12px;border-radius:8px;font-size:14px}
+#recordBar:before{content:'';display:inline-block;margin-right:6px;border-radius:50%;width:9px;height:9px;background:#ff4c43}
+.videoControls{display:flex;gap:10px;margin-top:16px}
+.videoControls button{flex:1}
+.check{display:flex;align-items:center;gap:9px;font-size:15px;min-height:44px}
+.check input{accent-color:var(--accent);width:21px;height:21px;min-height:0}
+.clip{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:14px 0;border-top:1px solid var(--line)}
+.clip .btn{padding:0 13px}
+.clip video{width:100%;max-height:360px}
+.clip-info{flex:1;min-width:135px}
+#toast{position:fixed;bottom:calc(24px + var(--nav) + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:100;pointer-events:none;max-width:90%;width:max-content;border-radius:12px;padding:13px 20px;color:#fff;background:#191a1eea;font-size:14px;box-shadow:0 4px 22px #0002}
+.overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:50;padding:16px;background:#0b0d155c;backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+.dialog{background:var(--card);width:min(100%,470px);max-height:90vh;max-height:90dvh;overflow:auto;padding:18px 24px 24px;border-radius:22px;overscroll-behavior:contain}
+.dialog .title{margin-bottom:16px}
+.dialog .actions{margin-top:18px}
+.dialog .actions button{flex:1}
+.dialog .btn{font-size:15px}
+.dialog .textbtn{min-height:46px}
+.dialog .formBody{gap:13px}
+.dialog .faces button{height:59px}
+.dialog p{white-space:pre-line}
+.dialog .segmented button{flex:1;min-height:40px}
+.divider{border-top:1px solid var(--line);padding-top:18px}
+.setting{display:grid;gap:10px}
+.zonelist{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+.zonelist .btn{padding:0 4px;font-size:14px;min-height:54px}
+.zonelist button.selectedKey{box-shadow:inset 0 0 0 1.5px var(--accent);background:var(--wash)}
+@media(hover:hover){
+.round:hover,.historyRow:hover{background:var(--soft)}
+nav button:hover,.textbtn:hover{color:var(--orange)}
+.btn:hover,.sessionBtns button:hover,.tiles button:hover,.keyboard button:hover,.faces button:hover,.zone:hover{filter:brightness(.96)}
+.court path[data-zone]:hover{stroke:#fe7e3e;stroke-width:3}
+}
+@media(max-width:1100px){
+.wrap{padding-left:24px;padding-right:24px}
+nav{gap:23px}
+.stat{padding:0 25px;min-width:103px}
+.card{padding:20px}
+#entry .formBody{gap:12px}
+.art{right:-52px}
+.sessionBtns{margin-left:1vw}
+.grid{grid-template-columns:1.16fr 1fr}
+#court{aspect-ratio:1.4}
+.tiles,.faces,.keyboard{gap:6px}
+}
+@media(max-width:960px){
+:root{--gap:16px}
+.wrap{padding-left:18px;padding-right:18px}
+.bar{height:65px}
+nav{gap:17px}
+nav button{font-size:14px;gap:5px}
+.brand{font-size:19px;gap:7px}
+.logo{width:35px;height:35px}
+.stat{padding:0 17px;min-width:86px}
+.stat b{font-size:28px}
+.stats.dense b{font-size:24px}
+.art{right:-80px}
+.banner{padding:19px 22px;min-height:133px;gap:8px}
+.sessionBtns button{padding:0 13px}
+.grid{grid-template-columns:1.1fr 1fr}
+#court{aspect-ratio:1.22}
+.zone{font-size:12px;padding:0 6px}
+.legend{font-size:12px;gap:12px}
+.card{padding:16px}
+.title{margin-bottom:16px}
+h2{font-size:17px;gap:6px}
+h2 .icon{width:20px;height:20px}
+.tiles button,.keyboard button{height:44px}
+.faces button{height:58px}
+.fieldhead{margin-bottom:6px}
+#entry .title{margin-bottom:10px}
+.summary>div{padding:0 14px}
+}
+@media(max-width:800px){
+:root{--nav:62px;--rad:16px;--gap:14px}
+.wrap{max-width:620px;padding-left:14px;padding-right:14px}
+.bar{height:58px}
+.topbar{padding-top:env(safe-area-inset-top)}
+nav{position:fixed;bottom:0;left:0;right:0;z-index:20;background:var(--card);box-shadow:0 -1px 0 var(--line);height:calc(var(--nav) + env(safe-area-inset-bottom));padding:0 5px env(safe-area-inset-bottom);gap:0}
+nav button{flex:1;flex-direction:column;gap:3px;font-size:11px}
+nav .icon{width:22px;height:22px}
+nav button.active:after{display:none}
+.utilities{gap:0;margin-right:-8px}
+.rule{display:none}
+main.wrap{padding-top:12px;padding-bottom:calc(22px + var(--nav) + env(safe-area-inset-bottom))}
+.grid{display:flex;flex-direction:column;align-items:stretch}
+.banner{display:block;min-height:0;padding:13px 17px 15px}
+.banner h2{font-size:16px;gap:8px}
+.status{font-size:11px;gap:5px;padding:2px 7px}
+.art{height:124%;right:-92px;top:-10px;opacity:.6}
+.banner:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent 60%,#171a20b3);z-index:-1}
+.sessionBtns{position:absolute;right:13px;top:8px;gap:6px}
+.sessionBtns button,.sessionBtns .finish{min-height:34px;border-radius:9px;padding:0 12px;gap:5px;font-size:13px;position:relative}
+.sessionBtns button:after{position:absolute;inset:-5px 0;content:""}
+.sessionBtns .icon{width:13px;height:13px}
+.stats{margin-top:15px;justify-content:space-between}
+.stat{min-width:0;padding:0;gap:2px}
+.stat b{font-size:clamp(22px,6.35vw,29px);letter-spacing:-.8px}
+.stat span{font-size:11px}
+.stat+.stat:before{display:none}
+.stat i{margin:0 4px}
+.stat .icon{width:12px;height:12px}
+.card{padding:14px}
+.title{margin-bottom:12px;min-height:34px}
+.mapCard{padding:11px 12px 14px}
+.mapCard .title{margin:0 1px 10px}
+.segmented{padding:3px}
+.segmented button{min-height:32px;min-width:53px;font-size:13px;padding:0 11px}
+.court,#court{aspect-ratio:1.45;border-radius:11px}
+.legend{margin:13px 0 0;font-size:12px;gap:15px}
+.legend span{gap:5px}
+.legend i{width:10px;height:10px}
+h1{font-size:21px}
+#entry{padding-top:11px}
+#entry .formBody{gap:14px}
+.pin{font-size:13px}
+.fieldhead{font-size:14px}
+.faces button{height:60px}
+.detailCard{padding-top:8px;padding-bottom:9px}
+.detailCard .title{margin-bottom:2px}
+.listrow{gap:6px;padding:8px 0;font-size:14px}
+.listrow .mood{width:27px}
+.listrow .mood span,.listrow .num{display:none}
+.listrow strong{font-size:14px}
+.listrow .rate{min-width:48px}
+.listrow .score{width:53px}
+.listrow .round{margin-right:-7px;width:42px}
+.pagetop .segmented{width:100%}
+.pagetop .segmented button{flex:1;min-height:38px}
+.summary{padding:14px 5px}
+.summary>div{padding:0 4px;align-items:center}
+.summary b{font-size:19px;letter-spacing:-.6px}
+.summary span{font-size:12px}
+.overlay{align-items:flex-end;padding:0}
+.dialog{width:100%;max-width:620px;border-radius:21px 21px 0 0;padding:13px 17px calc(20px + env(safe-area-inset-bottom))}
+.dialog .title{margin-bottom:10px}
+.empty{font-size:13px}
+.busybar{padding:5px 9px;font-size:13px}
+.busybar button{font-size:13px}
+}
+@media(max-width:480px){
+.zone{padding:0 5px;font-size:clamp(10.5px,3vw,13px);min-height:27px;border-radius:7px;gap:2px}
+.zone .icon{width:12px;height:12px}
+.zone.scored{font-size:10px;padding:3px 4px}
+.zone.scored b{font-size:14px}
+.zone.scored.tight{padding:3px}
+.zone.scored.tight b{font-size:clamp(12px,3.5vw,14px)}
+.summary b{overflow-wrap:anywhere}
+.stats.dense b{font-size:clamp(15px,4.3vw,20px)}
+#liveScore{white-space:nowrap}
+.stat{max-width:35%}
+.court,#court{aspect-ratio:1.36}
+.zone.tight .icon{display:none}
+}
+@media(max-width:370px){
+.wrap{padding-left:9px;padding-right:9px}
+.brand{font-size:17px}
+.logo{width:31px;height:31px}
+:root{--gap:10px}
+.card{padding:11px}
+.banner{padding:12px}
+.status{font-size:10px}
+.stat b{font-size:21px}
+.zone.scored.tight{padding:2px}
+.zone.scored.tight b{font-size:11px}
+.stat span{font-size:10px}
+.legend{gap:9px;font-size:11px}
+.zone{padding:0 3px;font-size:10.5px}
+.zonelist .btn{font-size:13px}
+.tiles,.keyboard,.faces{gap:5px}
+.listrow .mood{display:none}
+}
+@media(max-width:340px){.keyboard{gap:3px}.keyboard button{border-radius:8px}.zone.tight:not(.scored){font-size:10px}.formBody .fieldhead{margin-bottom:8px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="topbar">
+ <div class="bar wrap">
+  <div class="brand">
+   <svg viewBox="0 0 44 44" class="logo" aria-hidden="true">
+    <g transform="rotate(-28 22 22)"><circle cx="22" cy="22" r="20" fill="#ff5b1b"/>
+    <g fill="none" stroke="#202126" stroke-width="2.5"><circle cx="22" cy="22" r="19.4"/><path d="M2.6 22H41.4M22 2.6V41.4M8 8.5C18.5 15 18.5 29 8 35.5M36 8.5C25.5 15 25.5 29 36 35.5"/></g></g>
+   </svg>
+   投篮热区追踪器
+  </div>
+  <nav aria-label="主导航" id="navigation"></nav>
+  <div class="utilities"><button class="round" id="mode" aria-label="切换深色模式"></button><i class="rule"></i><button class="round" id="settings" aria-label="设置" title="设置" data-icon="settings"></button></div>
+ </div>
+</header>
+<main class="wrap">
+ <div id="warning" class="busybar" role="alert" hidden></div>
+ <div id="demoBar" class="busybar" hidden>示例模式 · 与个人记录分开保存<button class="textbtn" id="leaveDemo">返回个人数据</button></div>
+ <div id="cameraBar" class="busybar" hidden><span id="cameraSummary"></span><button class="textbtn" data-go="video">查看录像</button></div>
+ <section id="train" class="stack">
+  <div class="banner">
+   <svg class="art" viewBox="0 0 500 180" aria-hidden="true">
+    <defs>
+     <linearGradient id="speed"><stop stop-color="#ff6125" stop-opacity="0"/><stop offset="1" stop-color="#ff6125"/></linearGradient>
+     <radialGradient id="ball" cx=".35" cy=".26" r=".78"><stop stop-color="#ff9944"/><stop offset=".44" stop-color="#fa641c"/><stop offset=".83" stop-color="#d33e06"/><stop offset="1" stop-color="#762311"/></radialGradient>
+     <pattern id="pebble" width="5" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(-26)">
+      <path d="M1 1.6h.1m2.4 2h.1" stroke="#ffdea0" stroke-width="1.8" stroke-linecap="round" opacity=".4"/>
+      <path d="M1 1h.1m2.4 2h.1" stroke="#591e0b" stroke-width="2" stroke-linecap="round" opacity=".62"/>
+     </pattern>
+     <pattern id="stripes" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(32)"><path d="M0 0V5" stroke="#ee7136" stroke-width="1.6"/></pattern>
+     <pattern id="dots" width="8" height="8" patternUnits="userSpaceOnUse"><circle cx="4" cy="4" r="1.4" fill="#fff"/></pattern>
+     <clipPath id="ballMask"><circle r="139"/></clipPath>
+    </defs>
+    <path fill="url(#dots)" opacity=".09" d="M150 180 334 0H500V180Z"/>
+    <g transform="rotate(-47 364 85)">
+     <path fill="url(#speed)" d="M54 6H434V19H54ZM0 30H417V33H0ZM34 39H430V85H34ZM12 91H456V97H12ZM36 147H460V151H36Z"/>
+     <path fill="url(#stripes)" d="M107-50H448V-24H107ZM22 108H376V137H22Z" opacity=".72"/>
+     <path fill="url(#speed)" d="M104-14H379V-9H104ZM32 168H400V196H32Z"/>
+    </g>
+    <g transform="translate(425 115) rotate(-26)">
+     <circle r="143" fill="#111318"/><circle r="139" fill="url(#ball)"/>
+     <circle r="139" fill="url(#pebble)" opacity=".68"/>
+     <g clip-path="url(#ballMask)" fill="none">
+      <path d="M-149 7Q-11 -49 149 7M-29 -150Q-105 -19 -18 156M-116 -98C-54 -85 -55 64 -114 100M90 -127C-62 -112 -50 81 100 108" stroke="#ffae4d" stroke-width="11" opacity=".6" transform="translate(0 1)"/>
+      <path d="M-149 7Q-11 -49 149 7M-29 -150Q-105 -19 -18 156M-116 -98C-54 -85 -55 64 -114 100M90 -127C-62 -112 -50 81 100 108" stroke="#201e20" stroke-width="8.5"/>
+     </g>
+     <circle r="138" fill="none" stroke="#ffbd64" opacity=".36" stroke-width="2"/>
+    </g>
+   </svg>
+   <div><h2>本次训练 <span id="runStatus" class="status">未开始</span></h2>
+    <div class="stats">
+     <div class="stat"><b id="liveRate">—</b><span>命中率</span></div>
+     <div class="stat"><b id="liveScore">0<i>/</i>0</b><span>命中 / 出手</span></div>
+     <div class="stat"><b id="liveGroups">0</b><span>完成组数</span></div>
+     <div class="stat"><b id="clock">00:00</b><span data-icon="clock">训练时长</span></div>
+    </div>
+   </div>
+   <div class="actions sessionBtns" id="sessionBtns"></div>
+  </div>
+  <div class="grid">
+   <article class="card mapCard">
+    <div class="title"><h2 data-icon="target">投篮热区</h2>
+     <div class="segmented" id="scope"><button data-scope="current" class="active">本次</button><button data-scope="all">累计</button></div>
+    </div>
+    <div class="court" id="court" role="group" aria-label="点选投篮区域"></div>
+    <div class="legend"></div>
+   </article>
+   <article class="card" id="entry">
+    <div class="title"><h2 data-icon="bolt">快速记录</h2><button class="pin" id="chooseZone"></button></div>
+    <div class="formBody" id="form"></div>
+   </article>
+  </div>
+  <article class="card detailCard">
+   <div class="title"><h2 data-icon="list">本次明细 <span id="groupCount" class="count">0</span></h2><button id="undo" class="textbtn" data-icon="undo">撤销上一组</button></div>
+   <div id="liveRows"></div>
+  </article>
+ </section>
+ <section id="analysis" class="stack" hidden>
+  <div class="pagetop"><h1>数据分析</h1><div class="segmented" id="periods"></div></div>
+  <div id="filterInfo" class="between" hidden></div>
+  <div id="analysisContent" class="stack">
+   <div id="summary" class="card summary"></div>
+   <div class="grid">
+    <div class="stack">
+     <article class="card mapCard"><div class="title"><h2 data-icon="target">投篮热区</h2><span class="muted small">点选区域查看明细</span></div><div class="court" id="analysisCourt" role="group" aria-label="分区投篮统计"></div><div class="legend"></div><div id="anZone"></div></article>
+     <article class="card"><div class="title"><h2 data-icon="list">各区表现</h2><span class="muted small">按命中率从低到高</span></div><div id="zoneRanks"></div></article>
+    </div>
+    <div class="stack">
+     <article class="card" id="trendPanel" style="scroll-margin-top:16px"><div class="title"><h2 data-icon="trend">分段命中率</h2><select id="trendFilter" aria-label="分段和体力分析区域" style="font-size:14px"></select></div><div class="chart" hidden><canvas id="plot" aria-label="分时段命中率折线图" role="img"></canvas></div><div id="timeStats"></div><p id="chartNote" class="note"></p></article>
+     <article class="card"><div class="title"><h2 data-icon="activity">体力与命中率</h2><span id="effortScope" class="muted small">全部区域</span></div><div id="effortStats"></div></article>
+    </div>
+   </div>
+  </div>
+  <div id="analysisEmpty" class="card" hidden></div>
+ </section>
+ <section id="history" class="stack" hidden></section>
+ <section id="video" class="stack" hidden>
+  <div class="pagetop"><h1>训练录像</h1><button class="textbtn" id="toTrain" data-go="train" data-icon="target">返回记录</button></div>
+  <div class="grid">
+   <article class="card">
+    <div id="videoStage"><video id="preview" autoplay muted playsinline></video><div id="videoTip"><span data-icon="camera"></span><span id="tipText">开启摄像头后可预览画面</span></div><span id="recordBar" hidden></span></div>
+    <div class="videoControls"><button class="btn primary" id="cameraBtn"></button><button class="btn" id="switchCamera" data-icon="flip" hidden>切换镜头</button><button class="btn" id="closeCamera" hidden>关闭预览</button></div>
+    <p id="videoMessage" class="note" role="status" style="margin-top:14px">网页直接调用摄像头，只录画面。录像时可返回投篮训练，请保持页面在前台并避免锁屏。</p>
+   </article>
+   <article class="card stack">
+    <h2 data-icon="settings">录像设置</h2>
+    <label class="between">自动分段<select id="segments"></select></label>
+    <div class="setting divider">
+     <label class="check"><input type="checkbox" id="uploadEnabled">本次开启自动上传</label>
+     <div id="endpointFields" class="setting" hidden>
+      <label for="endpoint">接收地址</label><input id="endpoint" type="url" placeholder="https://…" autocomplete="off" spellcheck="false">
+      <p class="note">仅填写你信任的 HTTPS 接口。每段结束后以 POST 表单发送 file、id、sessionId 和 createdAt。跨域时需服务端允许，返回 2xx 视为成功。地址不会保存。</p>
+     </div>
+     <p class="note" id="videoLimit"></p>
+    </div>
+   </article>
+  </div>
+  <article class="card"><div class="title"><h2 data-icon="film">本页录像 <span id="clipCount" class="count">0</span></h2><button class="textbtn" id="clearClips">移除全部</button></div><div id="clips"></div></article>
+ </section>
+</main>
+<div class="overlay" id="overlay" hidden><div role="dialog" aria-modal="true" aria-labelledby="dialogTitle" class="dialog" id="dialog" tabindex="-1"></div></div>
+<div id="toast" role="status" aria-live="polite" hidden></div>
+<input type="file" id="importFile" accept=".json,application/json" hidden>
+<script>
+'use strict';
+/* 数据层。只处理持久化、校验与统计，不访问 DOM。 */
+function createStore(getStorage, cfg) {
+ const empty=()=>({version:cfg.schema,sessions:[],shots:[]});
+ let db=empty(), demo=false, sample=null, raw=null, storage, problem='', locked=false;
+ const preferences={theme:'system'};
+ const validZone=id=>cfg.zones.some(z=>z.id===id);
+ const validRpe=n=>n===null||cfg.rpe.some(r=>r.value===n);
+ const iso=t=>new Date(t).toISOString();
+ const uuid=()=> {
+  const bytes=crypto.getRandomValues(new Uint8Array(16));
+  bytes[6]=(bytes[6]&15)|64; bytes[8]=(bytes[8]&63)|128;
+  return Array.from(bytes,(n,i)=>([4,6,8,10].includes(i)?'-':'')+n.toString(16).padStart(2,'0')).join('');
+ };
+ const meta=t=>({id:uuid(),createdAt:iso(t),updatedAt:iso(t),deletedAt:null});
+ const running=(data)=>data.sessions.find(s=>!s.deletedAt&&!s.endedAt);
+ const source=()=>demo?sample:db;
+ const current=()=>running(source());
+ const elapsed=(s,t=Date.now())=>s?s.elapsedMs+(s.runningSince?Math.max(0,t-Date.parse(s.runningSince)):0):0;
+ const whole=n=>Number.isSafeInteger(n)&&n>=0;
+ function validateShot(r){
+  if(!validZone(r.zoneId)||!whole(r.attempted)||r.attempted<1||r.attempted>cfg.maxAttempts||!whole(r.made)||r.made>r.attempted||!validRpe(r.rpe))throw Error('请检查区域、出手数、命中数与体力评分。');
+ }
+ // 校验备份及引用关系，避免意外覆盖或把无效内容带入统计。
+ function validate(data){
+  function check(ok){if(!ok)throw Error('数据格式不正确，请使用本工具导出的完整备份。')}
+  const date=t=>typeof t==='string'&&Number.isFinite(Date.parse(t));
+  const ids=new Set(),sessions=new Map();
+  function base(r){
+   check(r&&typeof r.id==='string'&&/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(r.id)&&!ids.has(r.id));
+   ids.add(r.id);check(date(r.createdAt)&&date(r.updatedAt)&&(r.deletedAt===null||date(r.deletedAt))&&whole(r.elapsedMs));
+  }
+  check(data&&data.version===cfg.schema&&Array.isArray(data.sessions)&&Array.isArray(data.shots));
+  for(const s of data.sessions){
+   base(s);check(date(s.startedAt)&&(s.endedAt===null||date(s.endedAt))&&(s.runningSince===null||date(s.runningSince))&&!(s.endedAt&&s.runningSince));
+   sessions.set(s.id,s);
+  }
+  check(data.sessions.filter(s=>!s.deletedAt&&!s.endedAt).length<=1);
+  for(const r of data.shots){
+   base(r);validateShot(r);const s=sessions.get(r.sessionId);check(s&&(!s.deletedAt||r.deletedAt)&&date(r.recordedAt));
+  }
+  return data;
+ }
+ function read(){
+  raw=storage.getItem(cfg.key);
+  db=raw===null?empty():validate(JSON.parse(raw));
+  problem='';locked=false;
+ }
+ try{
+  storage=getStorage();read();
+  const stored=storage.getItem(cfg.key+'.theme');
+  if(['dark','light','system'].includes(stored))preferences.theme=stored;
+ }catch(e){
+  if(raw!==null){locked=true;problem='本机记录无法读取，已保护原始内容。可在设置中导出原始文件或恢复备份。'}
+  else{storage=null;problem='浏览器未提供本地存储。当前记录只在本页有效，请在离开前导出备份。'}
+ }
+ // 先写入，再替换内存快照。写入失败时保留旧记录和未提交的输入。
+ function commit(next,replace=false){
+  if(demo){sample=next;return}
+  if(locked&&!replace)throw Error('原始数据已保护，请先在设置中恢复或清空。');
+  if(storage){
+   const json=JSON.stringify(next);
+   try{
+    if(storage.getItem(cfg.key)!==raw){
+     read();throw Error('其他页面已修改记录，已刷新，请核对后重试。');
+    }
+    storage.setItem(cfg.key,json);raw=json;
+   }catch(e){
+    if(e.message.startsWith('其他页面'))throw e;
+    throw Error('未保存。请检查存储权限或剩余空间，先导出备份。');
+   }
+   locked=false;problem='';
+  }
+  db=next;
+ }
+ function change(fn){
+  const next=JSON.parse(JSON.stringify(source()));
+  const result=fn(next,Date.now());commit(next);return result;
+ }
+ function addSession(d,t){
+  const s={...meta(t),startedAt:iso(t),runningSince:iso(t),elapsedMs:0,endedAt:null};
+  d.sessions.push(s);return s;
+ }
+ function timer(action){
+  return change((d,t)=>{
+   const s=running(d);
+   if(action==='start'&&!s)return addSession(d,t).id;
+   if(!s)throw Error('没有正在进行的训练。');
+   s.elapsedMs=elapsed(s,t);s.updatedAt=iso(t);
+   s.runningSince=action==='resume'?iso(t):null;
+   if(action==='finish'){
+    s.endedAt=iso(t);
+    if(!d.shots.some(r=>r.sessionId===s.id&&!r.deletedAt))s.deletedAt=iso(t);
+   }
+   return s.id;
+  });
+ }
+ function save(values,id=null){
+  const {zoneId,attempted,made,rpe}=values;
+  const fields={zoneId,attempted,made,rpe};validateShot(fields);
+  return change((d,t)=>{
+   if(id){
+    const row=d.shots.find(r=>r.id===id&&!r.deletedAt);
+    if(!row)throw Error('这组记录已不存在。');
+    Object.assign(row,fields,{updatedAt:iso(t)});return row.id;
+   }
+   const s=running(d)||addSession(d,t);
+   const row={...meta(t),sessionId:s.id,recordedAt:iso(t),elapsedMs:elapsed(s,t),...fields};
+   d.shots.push(row);s.updatedAt=iso(t);return row.id;
+  });
+ }
+ function remove(id,isSession=false){
+  change((d,t)=>{
+   const mark=r=>{r.updatedAt=r.deletedAt=iso(t)};
+   if(isSession){
+    const s=d.sessions.find(s=>s.id===id&&!s.deletedAt&&s.endedAt);
+    if(!s)throw Error('请先结束训练。');
+    mark(s);d.shots.filter(r=>r.sessionId===id&&!r.deletedAt).forEach(mark);
+   }else{
+    const row=d.shots.find(r=>r.id===id&&!r.deletedAt);
+    if(!row)throw Error('已找不到该组。');mark(row);
+    const s=d.sessions.find(s=>s.id===row.sessionId);s.updatedAt=iso(t);
+    if(s.endedAt&&!d.shots.some(r=>r.sessionId===s.id&&!r.deletedAt))mark(s);
+   }
+  });
+ }
+ function rows(period='all'){
+  const id=period==='current'?current()?.id:period;
+  const days=Number(period);
+  const start=new Date();start.setHours(0,0,0,0);start.setDate(start.getDate()-(days||1)+1);
+  return source().shots.filter(r=>!r.deletedAt&&(period==='all'||(days?Date.parse(r.recordedAt)>=start.getTime():r.sessionId===id)));
+ }
+ // 比例按出手数加权，未出手时返回空值以区别于零命中。
+ function totals(list){
+  let made=0,attempted=0;for(const r of list){made+=r.made;attempted+=r.attempted}
+  return {made,attempted,count:list.length,rate:attempted?made*100/attempted:null};
+ }
+ function sessions(){
+  const grouped=new Map();
+  for(const r of rows()){
+   if(!grouped.has(r.sessionId))grouped.set(r.sessionId,[]);
+   grouped.get(r.sessionId).push(r);
+  }
+  return source().sessions.filter(s=>!s.deletedAt).map(s=>({...s,...totals(grouped.get(s.id)||[])})).sort((a,b)=>Date.parse(b.startedAt)-Date.parse(a.startedAt));
+ }
+ function zones(list){return cfg.zones.map(z=>({...z,...totals(list.filter(r=>r.zoneId===z.id))}))}
+ function analyze(period,zoneId=null){
+  const list=rows(period).filter(r=>!zoneId||r.zoneId===zoneId),rank=zones(list).filter(z=>z.count).sort((a,b)=>a.rate-b.rate||b.attempted-a.attempted);
+  const time=cfg.minutes.map((m,i)=>{
+   const end=cfg.minutes[i+1]??Infinity;
+   const part=list.filter(r=>r.elapsedMs>=m*60000&&r.elapsedMs<end*60000);
+   const scored=part.filter(r=>r.rpe!==null);
+   const effort=scored.length?scored.reduce((n,r)=>n+r.rpe,0)/scored.length:null;
+   return {label:end===Infinity?m+'+':m+'–'+end,effort,...totals(part)};
+  });
+  const effort=cfg.rpe.map(r=>({...r,...totals(list.filter(l=>l.rpe===r.value))}));
+  const enough=items=>items.filter(x=>x.attempted>=cfg.minShots);
+  const valid= enough(time);
+  let drop=null;
+  for(let i=1;i<valid.length;i++){
+   const diff=valid[0].rate-valid[i].rate;
+   if(diff>0&&(!drop||diff>drop.diff))drop={first:valid[0],last:valid[i],diff};
+  }
+  return {list,...totals(list),sessionCount:new Set(list.map(r=>r.sessionId)).size,rank,weak:enough(rank)[0],ranked:enough(rank).length,time,effort,drop,valid:valid.length,scored:effort.reduce((n,e)=>n+e.count,0)};
+ }
+ // 示例只在显式载入后生成，在独立内存中操作，不写入个人记录。
+ function loadDemo(){
+  if(!sample){
+   sample=empty();
+   const now=Date.now(),rates=[.37,.57,.78,.65,.3,.45,.62,.54,.32,.52,.42];
+   for(let i=0;i<6;i++){
+    const t=now-((6-i)*86400000);
+    const s=addSession(sample,t);
+    for(let j=0;j<16;j++){
+     const z=(j+3*i)%cfg.zones.length,ms=(j+1)*185000;
+     const made=Math.round(10*Math.min(1,Math.max(0,rates[z]+((i+j)%5-2)*.065+(7-j)*.012)));
+     sample.shots.push({...meta(t+ms),recordedAt:iso(t+ms),sessionId:s.id,elapsedMs:ms,zoneId:cfg.zones[z].id,attempted:10,made,rpe:cfg.rpe[Math.floor(j/3.3)].value});
+    }
+    s.elapsedMs=3020000;s.endedAt=s.updatedAt=iso(t+s.elapsedMs);s.runningSince=null;
+   }
+  }
+  demo=true;
+ }
+ return {timer,save,remove,validate,elapsed,current,sessions,rows,totals,zones,analyze,loadDemo,
+  leaveDemo(){demo=false;sample=null},
+  get demo(){return demo},get warning(){return demo?'':problem},get theme(){return preferences.theme},
+  setTheme(v){preferences.theme=v;try{storage?.setItem(cfg.key+'.theme',v)}catch{}},
+  backup(){return locked&&!demo?raw:JSON.stringify(source(),null,2)},
+  restore(data){commit(validate(data),true)},clear(){commit(empty(),true)},
+  refresh(){if(storage)try{read()}catch{locked=true;problem='本机记录读取失败，已暂停写入。请在设置中检查备份。'}}
+ };
+}
+const store=createStore(()=>window.localStorage,CONFIG);
+/* 展示层。图标、球场和表情均由内联 SVG 绘制。 */
+const $=id=>document.getElementById(id);
+const icons={
+ target:'<circle cx="12" cy="12" r="8.8"/><circle cx="12" cy="12" r="3.8"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4"/>',
+ chart:'<path d="M4 20V10h3v10zM10.5 20V4h3v16zM17 20v-7h3v7z"/>',
+ history:'<path d="M3 11a9 9 0 1 1 2 7M3 4v7h6M12 7v5l3 2"/>',
+ camera:'<rect x="2" y="5" width="14" height="14" rx="3"/><path d="m16 10 5-3q1-.4 1 .6v9q0 1-1 .5L16 14z"/>',
+ settings:'<circle cx="12" cy="12" r="3.3"/><path d="m9.5 4 .6-2h3.8l.6 2 2.3 1.3 2.1-.4 1.9 3.3-1.4 1.7v3.8l1.4 1.9-1.9 3.3-2.2-.4-2.2 1.3-.6 2.2h-3.8l-.6-2.2-2.2-1.3-2.2.4-1.9-3.3 1.4-1.9V9.9L3.2 8.2l1.9-3.3 2.1.4z"/>',
+ moon:'<path d="M20.8 14.2A9 9 0 0 1 9.8 3.1a9 9 0 1 0 11 11.1Z"/>',
+ sun:'<circle cx="12" cy="12" r="4.2"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>',
+ bolt:'<path d="M14 2 4 14h7l-1 8 10-12h-7Z" fill="currentColor"/>',
+ list:'<rect x="4" y="4" width="16" height="18" rx="3"/><rect x="9" y="2" width="6" height="4" rx="1.5" fill="var(--card)"/><path d="M8 11h8m-8 5h6"/>',
+ clock:'<circle cx="12" cy="13.5" r="8"/><path d="M10 2h4m-2 0v3m6 2 1.5-1.5M12 13.5V9"/>',
+ undo:'<path d="M3 4v6h6M3.5 10a9 9 0 1 1 1 7"/>',
+ pin:'<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.6"/>',
+ play:'<path d="M6 4.5q0-2 1.8-.9l12 7.5q1.4.9 0 1.8l-12 7.5Q6 21.5 6 19.5Z" fill="currentColor"/>',
+ pause:'<path d="M6 4h3v16H6zm9 0h3v16h-3z"/>',stop:'<rect x="5" y="5" width="14" height="14" rx="2"/>',
+ down:'<path d="m6 9 6 6 6-6"/>',next:'<path d="m9 6 6 6-6 6"/>',back:'<path d="m14 5-7 7 7 7"/>',
+ erase:'<path d="M21 5H9l-7 7 7 7h12q1 0 1-1V6q0-1-1-1ZM12 9l6 6m0-6-6 6"/>',
+ check:'<path d="m5 12 5 5 9-10"/>',plus:'<path d="M5 12h14M12 5v14"/>',minus:'<path d="M5 12h14"/>',
+ close:'<path d="M5 5l14 14M5 19 19 5"/>',edit:'<path d="M15 5 4 16l-1 5 5-1L21 7l-4-4-2 2 4 4M13 21h8"/>',
+ trend:'<path d="M3 3v18h18M6 15l5-6 4 3 6-7"/>',
+ activity:'<path d="M2 12h5l4-9 4 18 3-9h4"/>',
+ film:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 3v18M17 3v18M3 12h18M3 7h4m10 0h4M3 17h4m10 0h4"/>',
+ flip:'<path d="M20 5v6h-6M4 19v-6h6M4 8a9 9 0 0 1 16 2m0 6a9 9 0 0 1-16-2"/>',
+ download:'<path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/>',
+ bin:'<path d="M3 6h18M9 6V3h6v3m-9 0 1 15h10l1-15M10 10v7m4-7v7"/>'
+};
+const icon=name=>'<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">'+icons[name]+'</svg>';
+const pad=n=>String(n).padStart(2,'0');
+function duration(ms){
+ const sec=Math.max(0,Math.floor(ms/1000)),h=Math.floor(sec/3600);
+ return (h?pad(h)+':':'')+pad(Math.floor(sec%3600/60))+':'+pad(sec%60);
+}
+function when(t,full=false){
+ const d=new Date(t);
+ return (full?d.getFullYear()+'年'+(d.getMonth()+1)+'月'+d.getDate()+'日 ':'')+pad(d.getHours())+':'+pad(d.getMinutes());
+}
+const pct=n=>n===null?'—':Number(n.toFixed(1))+'%';
+const zoneName=id=>CONFIG.zones.find(z=>z.id===id).name;
+const heat=n=>n===null?null:CONFIG.heat.filter(h=>n>=h.from).pop();
+const nav=[['train','target','投篮训练'],['analysis','chart','数据分析'],['history','history','训练历史'],['video','camera','训练录像']];
+const fresh=()=>({zoneId:CONFIG.initialZone,attempted:CONFIG.initialAttempts,made:null,rpe:null,custom:false});
+const ui={page:'train',scope:'current',period:'all',record:fresh(),session:null,anZone:null,trendZone:null};
+let toastTimer,focusBefore,plot=null;
+function notify(message){
+ $('toast').textContent=message;$('toast').hidden=false;clearTimeout(toastTimer);
+ toastTimer=setTimeout(()=>$('toast').hidden=true,2900);
+}
+function attempt(fn){
+ try{return fn()}catch(e){notify(e.message||'操作未完成，请重试。');render();return false}
+}
+function dialog(title,body){
+ if($('overlay').hidden)focusBefore=document.activeElement;
+ $('dialog').innerHTML='<div class="title"><h2 id="dialogTitle">'+title+'</h2><button class="round" data-close aria-label="关闭">'+icon('close')+'</button></div>'+body;
+ $('overlay').hidden=false;document.body.style.overflow='hidden';$('dialog').scrollTop=0;
+ $('dialog').focus({preventScroll:true});
+}
+function closeDialog(){
+ $('overlay').hidden=true;document.body.style.overflow='';$('dialog').innerHTML='';
+ if(focusBefore?.isConnected)focusBefore.focus({preventScroll:true});
+}
+function confirmAction(title,desc,label,fn,risk=false){
+ dialog(title,'<p class="muted" id="message"></p><div class="actions"><button class="btn" data-close>取消</button><button id="confirm" class="btn primary '+(risk?'red':'')+'">'+label+'</button></div>');
+ $('message').textContent=desc;$('confirm').onclick=()=>attempt(()=>{closeDialog();fn()});
+}
+$('overlay').addEventListener('click',e=>{if(e.target===$('overlay')||e.target.closest('[data-close]'))closeDialog()});
+document.addEventListener('keydown',e=>{
+ if($('overlay').hidden)return;
+ if(e.key==='Escape')closeDialog();
+ if(e.key==='Tab'){
+  const focusables=Array.from($('dialog').querySelectorAll('button,input,select,a')).filter(e=>!e.disabled&&e.offsetWidth);
+  const first=focusables[0],last=focusables[focusables.length-1];
+  if(e.shiftKey&&(document.activeElement===first||document.activeElement===$('dialog'))){last.focus();e.preventDefault()}
+  else if(!e.shiftKey&&document.activeElement===last){first.focus();e.preventDefault()}
+ }
+});
+const darkMedia=window.matchMedia('(prefers-color-scheme: dark)');
+function applyTheme(){
+ const dark=store.theme==='dark'||(store.theme==='system'&&darkMedia.matches);
+ document.documentElement.dataset.mode=dark?'dark':'light';
+ $('mode').innerHTML=icon(dark?'sun':'moon');
+ $('mode').title=dark?'切换浅色模式':'切换深色模式';
+ $('mode').setAttribute('aria-label',$('mode').title);
+ document.querySelector('meta[name="theme-color"]').content=dark?'#111214':'#f5f5f6';
+ if(ui.page==='analysis')renderAnalysis();
+}
+$('mode').onclick=()=>{store.setTheme(document.documentElement.dataset.mode==='dark'?'light':'dark');applyTheme()};
+if(darkMedia.addEventListener)darkMedia.addEventListener('change',applyTheme);else darkMedia.addListener(applyTheme);
+
+function face(r){
+ const i=CONFIG.rpe.indexOf(r);
+ const eyes=i===0?'<path d="M7 12q2-3 4 0m6 0q2-3 4 0"/>':i===4?'<path d="m7 9 4 3-4 1m14-4-4 3 4 1"/>':'<path d="M9.5 10.5v1.6m9-1.6v1.6"/>';
+ return '<svg viewBox="0 0 28 28" class="face" aria-hidden="true"><circle cx="14" cy="14" r="13" fill="'+r.color+'"/><g fill="none" stroke="#392c24" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">'+eyes+
+ ['<path d="M8.5 16q5.5 8 11 0Z" fill="#fff"/>','<path d="M9 16q5 6 10 0"/>','<path d="M10 18h8"/>','<path d="M9 20q5-6 10 0M7 9l4-2m10 2-4-2"/>','<ellipse cx="14" cy="19" rx="3.8" ry="3" fill="#64352a"/>'][i]+'</g></svg>';
+}
+// 生成可重复的木地板纹理，热区着色和场地标线分别叠加。
+function floorSVG(id){
+ let boards='',seed=77;
+ const random=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
+ for(let j=0;j<23;j++){
+  for(let x=-random()*145;x<600;){
+   const w=80+random()*150,y=j*18;
+   boards+='<rect x="'+x+'" y="'+y+'" width="'+w+'" height="18" stroke="#c69557" stroke-opacity=".23" stroke-width=".8" fill="'+(random()>.43?'#fff8de':'#c68432')+'" opacity="'+(.08+random()*.22)+'"/>';
+   for(let k=0;k<4;k++){
+    const yy=y+random()*17;
+    boards+='<path d="M'+(x+random()*w*.4)+' '+yy+'q25 -1.6 '+(w*.55)+' 0" stroke="#a46328" stroke-width=".6" opacity=".13" fill="none"/>';
+   }
+   x+=w;
+  }
+ }
+ return '<svg viewBox="0 0 600 400" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="wood'+id+'" x2=".7" y2="1"><stop stop-color="#efd0a1"/><stop offset=".57" stop-color="#f4dcb4"/><stop offset="1" stop-color="#edc994"/></linearGradient></defs>'+
+ '<rect width="600" height="400" fill="url(#wood'+id+')"/>'+boards+
+ '<path d="M220 0H380V180H220Z" fill="#b66e22" opacity=".12"/><g id="fill'+id+'"></g>'+
+ '<g pointer-events="none" fill="none" stroke="#fffef8" stroke-width="3.5">'+
+ '<path d="M1.7 1.7H598.3V398.3H1.7ZM86 0V155Q125 230 220 264Q300 294 380 264Q475 230 514 155V0M220 0V180H380V0M220 180a80 80 0 0 0 160 0M259 40v10a41 41 0 0 0 82 0V40M233 400a67 67 0 0 1 134 0"/>'+
+ '<path d="M220 180a80 80 0 0 1 160 0" stroke-dasharray="11 9"/><path d="M220 52h-10m10 29h-10m10 29h-10m10 29h-10M380 52h10m-10 29h10m-10 29h10m-10 29h10"/>'+
+ '<path d="M0 155H86M514 155H600M86 128H514M220 180V264L147 400M380 180V264L453 400" stroke="#96602c" stroke-opacity=".47" stroke-dasharray="6 6" stroke-width="1.8"/>'+
+ '<g id="line'+id+'"></g><path d="M265 30H335" stroke="#805232" stroke-width="8" opacity=".32" stroke-linecap="round"/><path d="M266 27H334" stroke-width="8" stroke-linecap="round"/><path d="M300 28V38" stroke="#ed4f15" stroke-width="6"/><circle cx="300" cy="50" r="15" stroke="#fff" fill="#fff" fill-opacity=".3" stroke-width="7"/><circle cx="300" cy="50" r="15" stroke="#f0551d" stroke-width="4.5"/></g></svg><div class="labels" id="labels'+id+'"></div>';
+}
+function drawCourt(id,stats,selected){
+ const board=$(id);
+ if(!board.firstChild)board.innerHTML=floorSVG(id);
+ $('fill'+id).innerHTML=stats.map(z=>{
+  const c=heat(z.rate);
+  return '<path data-zone="'+z.id+'" d="'+z.path+'" fill="'+(c?c.color:selected===z.id?'#ff792d':'#fff')+'" fill-opacity="'+(c?.color?'.63':selected===z.id?'.3':'0')+'"/>';
+ }).join('');
+ const active=stats.find(z=>selected===z.id);
+ $('line'+id).innerHTML=active?'<path stroke="#f75b1c" stroke-linejoin="round" stroke-width="4.5" d="'+active.path+'"/>':'';
+ $('labels'+id).innerHTML=stats.map(z=>{
+  const sel=z.id===selected,scored=z.rate!==null;
+  const desc=z.name+'，'+(scored?z.made+' 中，共 '+z.attempted+' 球，命中率 '+pct(z.rate):'未记录');
+  return '<button type="button" title="'+desc+'" aria-label="'+desc+'" aria-pressed="'+sel+'" data-zone="'+z.id+'" class="zone '+(scored?'scored ':'')+(sel?'selected ':'')+(z.y<200?'tight':'')+'" style="left:'+z.x/6+'%;top:'+z.y/4+'%;'+(scored?'color:'+heat(z.rate).ink:'')+'">'+(scored?'<b><span class="fullRate">'+pct(z.rate)+'</span><span class="compactRate">'+Math.round(z.rate)+'%</span></b><span>'+z.label+'</span>':(sel?icon('check'):'')+z.label)+'</button>';
+ }).join('');
+}
+function legend(){
+ const steps=CONFIG.heat;
+ return [{color:'#ecd1a6',text:'未记录'},...steps.map((s,i)=>({color:s.color,text:i===0?'低于 '+steps[1].from+'%':!steps[i+1]?'≥ '+s.from+'%':s.from+'%–<'+steps[i+1].from+'%'}))].map(s=>'<span><i style="background:'+s.color+'"></i>'+s.text+'</span>').join('');
+}
+// 快速录入与编辑共用同一套控件。投中零球需明确点选 0。
+function formHTML(v,editing){
+ const key=(label,attr,selected=false,extra='')=>'<button class="'+(selected?'selectedKey ':'')+extra+'" '+attr+' aria-pressed="'+selected+'">'+label+'</button>';
+ const stepper=(role,value,max,min)=>'<div class="stepper"><button class="btn" data-adjust="-1" aria-label="减一">'+icon('minus')+'</button><input inputmode="numeric" type="number" min="'+min+'" max="'+max+'" data-field="'+role+'" aria-label="'+(role==='made'?'命中数':'出手数')+'" value="'+(value??'')+'" placeholder="请输入"><button class="btn" data-adjust="1" aria-label="加一">'+icon('plus')+'</button></div>';
+ let keys='';
+ if(v.attempted<=CONFIG.keypadMax&&v.attempted>0&&Number.isInteger(v.attempted)){
+  for(let i=0;i<=v.attempted;i++)keys+=key(i,'data-made="'+i+'"',i===v.made);
+  if((v.attempted+1)%6!==0&&v.attempted!==20)keys+='<button class="erase" aria-label="重选命中数" data-clear>'+icon('erase')+'</button>';
+ }
+ return '<div><div class="fieldhead">出手数</div><div class="tiles">'+CONFIG.attempts.map(n=>key(n,'data-attempt="'+n+'"',!v.custom&&v.attempted===n)).join('')+key('自定义','data-custom',v.custom)+'</div>'+(v.custom?stepper('attempted',v.attempted,CONFIG.maxAttempts,1):'')+'</div>'+
+ '<div><div class="fieldhead"><span>命中数</span><strong data-result>'+resultText(v)+'</strong></div>'+
+ (keys&&!v.custom?'<div class="keyboard '+(v.attempted===20?'seven':'')+'">'+keys+'</div>':stepper('made',v.made,v.attempted,0))+'</div>'+
+ '<div><div class="fieldhead"><span>体力感受<small>选填</small></span><span class="small muted">'+(v.rpe?'用力程度 '+v.rpe+' / 10':'')+'</span></div>'+
+ '<div class="faces">'+CONFIG.rpe.map(r=>key(face(r)+r.label,'data-rpe="'+r.value+'" aria-label="'+r.label+'，用力程度 '+r.value+'"',v.rpe===r.value)).join('')+'</div></div>'+
+ '<button class="btn primary full" data-save>'+icon(editing?'check':'plus')+(editing?'保存修改':'记录本组')+'</button>';
+}
+function resultText(v){return validScore(v)?v.made+' / '+v.attempted+'　'+pct(store.totals([v]).rate):''}
+function validScore(v){return Number.isInteger(v.attempted)&&v.attempted>=1&&v.attempted<=CONFIG.maxAttempts&&Number.isInteger(v.made)&&v.made>=0&&v.made<=v.attempted}
+function initForm(root,v,editing=false){
+ const draw=()=>root.innerHTML=formHTML(v,editing);
+ draw();
+ root.oninput=e=>{
+  const field=e.target.dataset.field;if(!field)return;
+  v[field]=e.target.value===''?null:Number(e.target.value);
+  root.querySelector('[data-result]').textContent=resultText(v);
+  if(field==='attempted')root.querySelector('[data-field="made"]').max=v.attempted||0;
+ };
+ root.onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const d=b.dataset;
+  if('save' in d){
+   if(!Number.isInteger(v.attempted)||v.attempted<1||v.attempted>CONFIG.maxAttempts)return notify('出手数应为 1 到 '+CONFIG.maxAttempts+' 之间的整数。');
+   if(!validScore(v))return notify('请选择 0 到 '+v.attempted+' 之间的命中数。');
+   attempt(()=>{
+    const sid=store.current()?.id;
+    store.save(v,editing?v.id:null);
+    if(editing){closeDialog();notify('已保存修改')}
+    else{
+     notify(zoneName(v.zoneId)+' · '+v.attempted+' 投 '+v.made+' 中'+(!sid?'，已开始计时':''));
+     v.made=null;v.rpe=null;
+    }
+    render();
+   });return;
+  }
+  if('adjust' in d){
+   const input=b.parentElement.querySelector('input'),field=input.dataset.field;
+   v[field]=Math.max(Number(input.min),Math.min(Number(input.max),Number(v[field])+Number(d.adjust)));
+  }
+  if('attempt' in d){v.custom=false;v.attempted=Number(d.attempt);if(v.made>v.attempted)v.made=null}
+  if('custom' in d)v.custom=true;
+  if('made' in d)v.made=Number(d.made);
+  if('clear' in d)v.made=null;
+  if('rpe' in d)v.rpe=v.rpe===Number(d.rpe)?null:Number(d.rpe);
+  draw();
+  if('custom' in d){const field=root.querySelector('[data-field="attempted"]');field.focus();field.select()}
+ };
+}
+function selectZone(id){
+ ui.record.zoneId=id;drawTrainMap();
+ if(matchMedia('(max-width:800px)').matches){
+  const entry=$('entry'),limit=window.innerHeight-70;
+  if(entry.getBoundingClientRect().bottom>limit)entry.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+ }
+}
+function drawTrainMap(){
+ drawCourt('court',store.zones(store.rows(ui.scope)),ui.record.zoneId);
+ $('chooseZone').innerHTML=icon('pin')+zoneName(ui.record.zoneId)+icon('down');
+ document.querySelectorAll('[data-scope]').forEach(b=>mark(b,ui.scope===b.dataset.scope));
+}
+function mark(button,on){
+ button.classList.toggle('active',on);button.setAttribute('aria-pressed',on);
+}
+$('scope').onclick=e=>{const b=e.target.closest('button');if(b){ui.scope=b.dataset.scope;drawTrainMap()}};
+$('court').onclick=e=>{const z=e.target.closest('[data-zone]');if(z)selectZone(z.dataset.zone)};
+$('chooseZone').onclick=()=>{
+ dialog('选择投篮区域','<div class="zonelist">'+CONFIG.zones.map(z=>'<button class="btn '+(ui.record.zoneId===z.id?'selectedKey':'')+'" data-pick="'+z.id+'">'+z.name+'</button>').join('')+'</div>');
+ $('dialog').querySelector('.zonelist').onclick=e=>{
+  const z=e.target.closest('[data-pick]');if(z){closeDialog();selectZone(z.dataset.pick)}
+ };
+};
+function rowsHTML(list){
+ if(!list.length)return '<div class="empty">'+icon('list')+'还没有记录，选好区域后记下第一组</div>';
+ return list.slice().reverse().map((r,i)=>{
+  const effort=CONFIG.rpe.find(e=>e.value===r.rpe);
+  return '<div class="listrow"><div class="num">第 '+(list.length-i)+' 组</div><div class="grow"><strong>'+zoneName(r.zoneId)+'</strong><div class="muted small">用时 '+duration(r.elapsedMs)+'</div></div><div class="score">'+r.made+' / '+r.attempted+'</div><div class="rate">'+pct(store.totals([r]).rate)+'</div><div class="mood">'+(effort?face(effort)+'<span>'+effort.label+'</span>':'—')+'</div><button class="round" aria-label="编辑第 '+(list.length-i)+' 组" data-edit="'+r.id+'">'+icon('edit')+'</button></div>';
+ }).join('');
+}
+function editShot(id){
+ const r=store.rows().find(r=>r.id===id);if(!r)return;
+ const draft={...r,custom:!CONFIG.attempts.includes(r.attempted)};
+ dialog('编辑记录','<div class="between" style="margin-bottom:14px"><select id="editZone" aria-label="投篮区域">'+CONFIG.zones.map(z=>'<option value="'+z.id+'">'+z.name+'</option>').join('')+'</select><button class="textbtn danger" id="deleteRow">'+icon('bin')+'删除本组</button></div><div id="editForm" class="formBody"></div>');
+ $('editZone').value=r.zoneId;$('editZone').onchange=e=>draft.zoneId=e.target.value;
+ initForm($('editForm'),draft,true);
+ $('deleteRow').onclick=()=>removeShot(r,false);
+}
+function removeShot(r,undo){
+ confirmAction(undo?'撤销上一组？':'删除本组？',zoneName(r.zoneId)+'，'+r.attempted+' 投 '+r.made+' 中。这组将从统计中移除。',undo?'确认撤销':'确认删除',()=>{
+  store.remove(r.id);render();notify(undo?'已撤销上一组':'已删除本组');
+ },true);
+}
+$('undo').onclick=()=>{const list=store.rows('current');if(list.length)removeShot(list[list.length-1],true)};
+function tick(){
+ $('clock').textContent=duration(store.elapsed(store.current()));
+ updateVideoTime();
+}
+function renderTrain(){
+ const s=store.current(),list=store.rows('current'),t=store.totals(list);
+ $('runStatus').className='status '+(s?s.runningSince?'live':'paused':'');
+ $('runStatus').textContent=!s?'未开始':s.runningSince?'训练中':'已暂停';
+ $('liveRate').innerHTML=t.rate===null?'—<em>%</em>':pct(t.rate).replace('%','<em>%</em>');
+ $('liveGroups').textContent=$('groupCount').textContent=t.count;
+ document.querySelector('.stats').classList.toggle('dense',t.attempted>=100||store.elapsed(s)>=3600000);
+ $('liveScore').innerHTML=t.made+'<i>/</i>'+t.attempted;
+ $('sessionBtns').innerHTML='<button data-time="'+(!s?'start':s.runningSince?'pause':'resume')+'">'+icon(s?.runningSince?'pause':'play')+(!s?'开始训练':s.runningSince?'暂停':'继续')+'</button>'+
+ (s?'<button data-time="finish" class="finish">'+icon('stop')+'结束</button>':'');
+ $('undo').disabled=!list.length;
+ $('liveRows').innerHTML=rowsHTML(list);
+ tick();drawTrainMap();initForm($('form'),ui.record);
+}
+$('sessionBtns').onclick=e=>{
+ const action=e.target.closest('button')?.dataset.time;if(!action)return;
+ if(action==='finish'){
+  const t=store.totals(store.rows('current'));
+  confirmAction('结束本次训练？',(t.count?'共 '+t.count+' 组，'+t.attempted+' 投 '+t.made+' 中，命中率 '+pct(t.rate)+'。结束后可在训练历史中查看。':'本次尚未记录出手，结束后不会保留空训练。')+(rec.active?' 录像也将停止。':''),'结束训练',()=>{
+   const id=store.timer('finish');stopCamera();ui.record=fresh();ui.session=t.count?id:null;go(t.count?'history':'train');notify('训练已结束');
+  });
+ }else attempt(()=>{store.timer(action);render()});
+};
+function emptyView(ico,title,desc,button='去记录'){
+ return '<div class="empty big">'+icon(ico)+'<h3>'+title+'</h3><span>'+desc+'</span><button class="btn" data-go="train">'+button+'</button></div>';
+}
+function renderHistory(){
+ const list=store.sessions(),s=list.find(s=>s.id===ui.session);
+ if(!s){
+  ui.session=null;
+  $('history').innerHTML='<div class="pagetop"><h1>训练历史</h1><button class="textbtn" data-settings>'+icon('settings')+'数据管理</button></div><div class="card">'+
+  (list.length?list.map(s=>'<button class="historyRow" data-session="'+s.id+'"><div class="grow"><strong>'+when(s.startedAt,true)+'</strong> '+(!s.endedAt?'<span class="tag">本次</span>':'')+'<div class="muted">'+duration(store.elapsed(s))+' · '+s.count+' 组 · '+s.attempted+' 投 '+s.made+' 中</div></div><b class="histRate">'+pct(s.rate)+'</b>'+icon('next')+'</button>').join(''):emptyView('history','还没有训练记录','开始训练并记录一组，之后可以在这里回顾。'))+'</div>';
+  return;
+ }
+ $('history').innerHTML='<div class="pagetop"><button class="textbtn" id="backHistory">'+icon('back')+'全部训练</button><button class="textbtn danger" id="deleteSession" '+(!s.endedAt?'hidden':'')+'>'+icon('bin')+'删除本次训练</button></div>'+
+ '<div class="card"><div class="between"><h2>'+when(s.startedAt,true)+'</h2><button class="textbtn orange" id="openAnalysis">查看分析'+icon('next')+'</button></div><p class="muted small">训练时长 '+duration(store.elapsed(s))+' · '+s.count+' 组</p></div>'+
+ '<div class="card summary"><div><b>'+pct(s.rate)+'</b><span>命中率</span></div><div><b>'+s.made+'</b><span>命中数</span></div><div><b>'+s.attempted+'</b><span>出手数</span></div><div><b>'+s.count+'</b><span>完成组数</span></div></div><article class="card detailCard"><div class="title"><h2>'+icon('list')+'训练明细</h2></div>'+rowsHTML(store.rows(s.id))+'</article>';
+ $('backHistory').onclick=()=>{ui.session=null;go('history')};
+ $('openAnalysis').onclick=()=>{ui.period=s.id;ui.anZone=null;ui.trendZone=null;go('analysis')};
+ $('deleteSession').onclick=()=>confirmAction('删除这次训练？','将移除该次训练及其全部 '+s.count+' 组记录。','确认删除',()=>{store.remove(s.id,true);ui.session=null;render();notify('已删除该次训练')},true);
+}
+/* 分析页。图表按需加载，离线仍能查看同源明细表。 */
+let chartRequested=false;
+function drawChart(time){
+ if(plot){plot.destroy();plot=null}
+ const box=$('plot').parentElement;
+ box.hidden=true;
+ if(!window.Chart){
+  $('chartNote').textContent='图表尚未加载，完整分段数据见表格。';
+  if(!chartRequested){
+   chartRequested=true;
+   const script=document.createElement('script');script.src=CONFIG.chartUrl;script.async=true;script.referrerPolicy='no-referrer';
+   script.onload=()=>{if(ui.page==='analysis')renderAnalysis()};
+   script.onerror=()=>{$('chartNote').textContent='图表加载失败，已保留完整分段表格。联网后可重试。';chartRequested=false};
+   document.head.appendChild(script);
+  }
+  return;
+ }
+ const color=getComputedStyle(document.body);
+ $('chartNote').textContent='';box.hidden=false;
+ try{
+  plot=new window.Chart($('plot'),{
+   type:'line',data:{labels:time.map(t=>t.label+' 分'),datasets:[{label:'命中率',data:time.map(t=>t.rate),borderColor:'#fb6525',backgroundColor:'#fc662315',pointBackgroundColor:'#fb6525',pointBorderWidth:2,pointBorderColor:color.getPropertyValue('--card'),pointRadius:5,tension:.18,fill:true,spanGaps:false}]},
+   options:{animation:false,responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>'命中率 '+pct(c.raw)}}},
+   scales:{y:{min:0,max:100,grid:{color:color.getPropertyValue('--line')},ticks:{stepSize:25,color:color.getPropertyValue('--sub'),callback:n=>n+'%'}},x:{grid:{display:false},ticks:{color:color.getPropertyValue('--sub'),maxRotation:0,font:{size:11}}}}}
+  });
+ }catch{box.hidden=true;$('chartNote').textContent='图表不可用，请查看分段表格。'}
+}
+function table(headers,rows){
+ return '<table><thead><tr>'+headers.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map(t=>'<tr>'+t.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+}
+function analysisMap(a){
+ const id=ui.anZone||a.weak?.id||a.rank[0]?.id;
+ const zones=store.zones(a.list);drawCourt('analysisCourt',zones,id);
+ const z=zones.find(z=>z.id===id);
+ $('anZone').innerHTML=z?'<div><b>'+z.name+'</b><div class="muted small">'+(z.count?z.count+' 组 · '+z.attempted+' 投 '+z.made+' 中 · '+pct(z.rate):'暂无记录')+'</div></div>'+(z.count?'<button class="textbtn orange" data-focuszone="'+z.id+'">'+(z.id===ui.trendZone?'全部区域':'只看该区')+icon('next')+'</button>':''):'';
+}
+$('anZone').onclick=e=>{
+ const b=e.target.closest('button');if(!b)return;
+ ui.trendZone=ui.trendZone===b.dataset.focuszone?null:b.dataset.focuszone;
+ renderAnalysis();
+ if(matchMedia('(max-width:800px)').matches)$('trendPanel').scrollIntoView({block:'start'});
+};
+$('trendFilter').onchange=e=>{
+ ui.trendZone=e.target.value||null;
+ if(ui.trendZone)ui.anZone=ui.trendZone;
+ renderAnalysis();
+};
+$('analysisCourt').onclick=e=>{
+ const b=e.target.closest('[data-zone]');if(!b)return;
+ ui.anZone=b.dataset.zone;analysisMap(store.analyze(ui.period));
+};
+function renderAnalysis(){
+ const period=CONFIG.periods.some(p=>p.key===ui.period);
+ const s=!period?store.sessions().find(x=>x.id===ui.period):null;
+ if(!period&&!s)ui.period='all';
+ $('periods').innerHTML=CONFIG.periods.map(p=>'<button data-period="'+p.key+'" class="'+(ui.period===p.key?'active':'')+'">'+p.label+'</button>').join('');
+ $('filterInfo').hidden=!s;
+ if(s)$('filterInfo').innerHTML='<b>单次训练 · '+when(s.startedAt,true)+'</b><button class="textbtn" data-session="'+s.id+'">返回明细'+icon('next')+'</button>';
+ const a=store.analyze(ui.period);
+ $('analysisContent').hidden=!a.count;$('analysisEmpty').hidden=!!a.count;
+ if(!a.count){
+  if(plot){plot.destroy();plot=null}
+  $('analysisEmpty').innerHTML=emptyView('chart','这段时间还没有记录','记录投篮后，在这里查看薄弱区域和不同训练阶段的命中率。')+'<div class="row" style="justify-content:center"><button class="textbtn orange" data-settings>数据管理与示例</button></div>';return;
+ }
+ $('summary').innerHTML=[[pct(a.rate),'命中率'],[a.made+' / '+a.attempted,'命中 / 出手'],[a.count,'完成组数'],[a.sessionCount,'训练次数']].map(([v,k])=>'<div><b>'+v+'</b><span>'+k+'</span></div>').join('');
+ if(!a.rank.some(z=>z.id===ui.trendZone))ui.trendZone=null;
+ analysisMap(a);
+ const trend=ui.trendZone?store.analyze(ui.period,ui.trendZone):a;
+ $('trendFilter').innerHTML='<option value="">全部区域</option>'+a.rank.map(z=>'<option value="'+z.id+'">'+z.name+'</option>').join('');
+ $('trendFilter').value=ui.trendZone||'';
+ $('effortScope').textContent=ui.trendZone?zoneName(ui.trendZone):'全部区域';
+ const score=x=>x.count?x.made+' / '+x.attempted:'—';
+ const weak=a.weak;
+ $('zoneRanks').innerHTML=table(['区域','组数','命中 / 出手','命中率'],a.rank.map(x=>[x.name,x.count,score(x),'<b>'+pct(x.rate)+'</b>']))+
+ '<p class="insight">'+(weak&&a.ranked>1?'在至少出手 '+CONFIG.minShots+' 次的区域里，<b>'+weak.name+'</b> 命中率最低（'+pct(weak.rate)+'）。下次可优先复练。':'至少两个区域各投 '+CONFIG.minShots+' 球后再比较薄弱点。')+'</p>';
+ const d=trend.drop;
+ $('timeStats').innerHTML=table(['用时（分）','命中 / 出手','命中率','平均用力'],trend.time.map(t=>[t.label,score(t),pct(t.rate),t.effort===null?'—':t.effort.toFixed(1)]))+
+ '<p class="insight">'+(d?'<b>'+d.last.label+' 分钟</b>的命中率比 '+d.first.label+' 分钟低 '+Number(d.diff.toFixed(1))+' 个百分点。'+(ui.trendZone?'可在相同用时和位置再次测试，观察是否重复出现。':'可选择同一区域对比，排除投篮位置差异。'):trend.valid<2?'至少两个时段各投 '+CONFIG.minShots+' 球后，可比较后段命中率是否下降。':'样本充足的后续时段，命中率均未低于首个可比较时段。')+'</p>'+
+ '<p class="note" style="margin:12px 0">按每组保存时的计时归类，不含暂停。时间段含起点、不含终点。用力程度取已评分组的平均值。</p>';
+ $('effortStats').innerHTML=trend.scored?table(['感受','组数','命中 / 出手','命中率'],trend.effort.map(r=>[r.value+' · '+r.label,r.count,score(r),pct(r.rate)]))+
+ '<p class="note" style="margin-top:12px">已评分 '+trend.scored+' / '+trend.count+' 组。用力程度越高表示越累，未评分的组不计入此表。</p>':'<p class="note">记录时选择体力感受，即可对比不同用力程度下的命中率。</p>';
+ drawChart(trend.time);
+}
+$('periods').onclick=e=>{const b=e.target.closest('button');if(b){ui.period=b.dataset.period;ui.anZone=null;ui.trendZone=null;renderAnalysis()}};
+
+/* 偏好和本地备份。导入前验证，整份替换需要再次确认。 */
+function resetView(){
+ ui.record=fresh();ui.anZone=null;ui.trendZone=null;ui.session=null;ui.period='all';ui.scope='current';
+}
+function switchDemo(on){
+ if(rec.stream||rec.opening)return notify('请先关闭摄像头。');
+ if(on)store.loadDemo();else store.leaveDemo();
+ resetView();ui.scope=on?'all':'current';closeDialog();go(on?'analysis':'train');
+}
+$('leaveDemo').onclick=()=>switchDemo(false);
+function settings(){
+ const demo=store.demo,blocked=!!rec.stream||rec.opening;
+ dialog('设置','<div class="stack"><div class="setting"><h3>外观</h3><div class="segmented" id="themes">'+[['system','跟随系统'],['light','浅色'],['dark','深色']].map(([key,v])=>'<button data-theme="'+key+'" class="'+(store.theme===key?'active':'')+'">'+v+'</button>').join('')+'</div></div>'+
+ '<div class="setting divider"><h3>数据管理'+(demo?' · 示例模式':'')+'</h3><p class="note">'+(demo?'仅操作临时示例。返回个人数据后，本次示例修改将丢弃。':'训练记录仅保存在当前浏览器。更换设备、文件路径、网站或清理浏览器前，请先导出备份。备份不包含录像。')+'</p>'+
+ '<div class="row"><button class="btn grow" id="backup">'+icon('download')+'导出备份</button><button class="btn grow" id="restore" '+(blocked?'disabled':'')+'>恢复备份</button></div>'+
+ '<button class="btn outline" id="demo" '+(blocked?'disabled':'')+'>'+(demo?'返回个人数据':'载入示例数据')+'</button>'+
+ '<button class="btn danger" id="eraseAll" '+(blocked?'disabled':'')+'>一键清空</button>'+(blocked?'<p class="note">关闭摄像头后可切换或替换数据。</p>':'')+'</div>'+
+ '<div class="setting divider"><h3>训练说明</h3><p class="note">面向篮筐选择区域。投篮前点击「开始训练」可准确计时，也可在保存首组时自动开始。暂停时仍能补记，组别沿用暂停时的用时。每组的体力感受可再次点选取消。</p><p class="note">主观用力程度（RPE）从 2 到 10，对应轻松到力竭。分析只反映记录中的差异。</p></div></div>');
+ $('themes').onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;
+  store.setTheme(b.dataset.theme);applyTheme();
+  $('themes').querySelectorAll('button').forEach(k=>mark(k,k===b));
+ };
+ $('demo').onclick=()=>switchDemo(!demo);
+ $('backup').onclick=()=>{
+  const url=URL.createObjectURL(new Blob([store.backup()],{type:'application/json'}));
+  const a=document.createElement('a');a.href=url;a.download='投篮记录'+(demo?'示例':'')+'-'+Date.now()+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+ };
+ $('restore').onclick=()=>{$('importFile').value='';$('importFile').click()};
+ $('eraseAll').onclick=()=>confirmAction('一键清空'+(demo?'示例':'个人')+'记录？','将永久移除'+(demo?'当前示例':'当前浏览器中所有个人')+'训练和投篮记录。录像另行管理。此操作无法撤销。','确认清空',()=>{
+  store.clear();resetView();go('train');notify('记录已清空');
+ },true);
+}
+$('settings').onclick=settings;
+$('importFile').onchange=async e=>{
+ const file=e.target.files[0];if(!file)return;
+ try{
+  const data=store.validate(JSON.parse(await file.text()));
+  confirmAction('恢复备份？','文件包含 '+data.shots.filter(r=>!r.deletedAt).length+' 组有效记录，将替换目前的'+(store.demo?'示例':'个人')+'数据。请确认已备份。','确认恢复',()=>{
+   store.restore(data);resetView();go('history');notify('已恢复备份');
+  },true);
+ }catch{notify('无法恢复，请选择本工具导出的有效 JSON 文件。')}
+};
+/* 摄像头模块。每一段单独封装，录像二进制只在本页内存中保留。 */
+const rec={stream:null,opening:false,facing:'environment',active:false,recorder:null,part:0,since:0,timer:0,clips:[],upload:'',pending:0};
+const mediaOK=!!(window.isSecureContext&&navigator.mediaDevices?.getUserMedia&&window.MediaRecorder);
+const clipBytes=()=>rec.clips.reduce((s,c)=>s+c.blob.size,0);
+const remaining=()=>CONFIG.video.maxMB*1048576-clipBytes();
+const likelySize=()=>Number($('segments').value)*CONFIG.video.bitrate/8;
+const videoNote=text=>$('videoMessage').textContent=text;
+function updateVideoTime(){
+ if(!rec.active&&!rec.stream&&!rec.opening)return;
+ const time=duration(rec.active?Date.now()-rec.since:0);
+ $('recordBar').textContent='第 '+rec.part+' 段 · '+time;
+ $('cameraSummary').textContent=rec.active?'录像中 · 第 '+rec.part+' 段 · '+time:rec.opening?'正在开启摄像头':'摄像头预览已开启';
+}
+function showCamera(){
+ const ready=!!rec.stream;
+ $('cameraBar').hidden=ui.page==='video'||(!ready&&!rec.opening);
+ $('videoTip').hidden=ready;
+ $('tipText').textContent=rec.opening?'正在请求摄像头权限…':mediaOK?'开启摄像头后可预览画面':'请通过 HTTPS 在支持录像的浏览器中打开';
+ $('recordBar').hidden=!rec.active;
+ $('cameraBtn').innerHTML=icon(rec.active?'stop':ready?'play':'camera')+(rec.active?'停止录像':ready?'开始录像':'开启摄像头');
+ $('cameraBtn').classList.toggle('red',rec.active);
+ $('cameraBtn').disabled=rec.opening||!mediaOK||(!rec.active&&!!rec.recorder);
+ $('switchCamera').hidden=$('closeCamera').hidden=!ready||rec.active;
+ for(const id of ['segments','uploadEnabled','endpoint'])$(id).disabled=rec.active;
+ updateVideoTime();
+}
+function releaseStream(){
+ const s=rec.stream;rec.stream=null;$('preview').srcObject=null;
+ s?.getTracks().forEach(t=>t.stop());
+}
+async function openCamera(){
+ if(rec.opening||!mediaOK)return;
+ rec.opening=true;releaseStream();showCamera();
+ try{
+  const s=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:rec.facing},width:{ideal:1280},height:{ideal:720},frameRate:{ideal:24}}});
+  if(document.hidden){s.getTracks().forEach(t=>t.stop());return}
+  rec.stream=s;
+  s.getVideoTracks()[0].onended=()=>{if(rec.stream===s)stopCamera('摄像头已断开，请重新开启。')};
+  $('preview').srcObject=s;await $('preview').play();
+  videoNote('预览已开启，确认取景后开始录像。请保持页面在前台。');
+ }catch(e){
+  releaseStream();
+  videoNote(e.name==='NotAllowedError'?'未获得摄像头权限。请在浏览器的网站设置中允许访问，并通过 HTTPS 打开。':e.name==='NotFoundError'?'未找到可用摄像头。':'无法开启预览，请检查摄像头是否被其他应用占用。');
+ }finally{rec.opening=false;showCamera()}
+}
+function stopCamera(message){
+ const hadStream=!!rec.stream;
+ rec.active=false;clearTimeout(rec.timer);
+ if(rec.recorder&&rec.recorder.state!=='inactive'){
+  try{rec.recorder.stop()}catch{}
+ }
+ releaseStream();showCamera();
+ if(hadStream)videoNote(message||'已关闭摄像头。离开页面前，请下载需要保留的录像。');
+}
+function addClip(clip){
+ rec.clips.unshift(clip);
+ const el=document.createElement('div');el.className='clip';el.id='clip-'+clip.id;
+ el.innerHTML='<div class="clip-info"><b>'+when(clip.createdAt)+' · '+duration(clip.ms)+'</b><div class="muted small" data-status></div></div>'+
+ '<button class="btn" data-play>回放</button><a class="btn" href="'+clip.url+'" download="'+clip.name+'">下载</a><button class="round danger" data-remove aria-label="移除录像">'+icon('bin')+'</button><video controls playsinline preload="none" hidden></video>';
+ $('clips').prepend(el);clip.el=el;
+ const player=el.querySelector('video');
+ el.querySelector('[data-play]').onclick=async e=>{
+  if(player.hidden){
+   player.hidden=false;player.src=clip.url;e.currentTarget.textContent='收起';try{await player.play()}catch{}
+  }else{player.pause();player.hidden=true;e.currentTarget.textContent='回放'}
+ };
+ el.querySelector('[data-remove]').onclick=()=>confirmAction('移除这段录像？','仅删除本页中的临时录像。','移除',()=>removeClip(clip),true);
+ if(clip.endpoint)uploadClip(clip);else clipStatus(clip,'仅本页');
+ showClips();
+}
+function clipStatus(c,text){c.el.querySelector('[data-status]').textContent=(c.blob.size/1048576).toFixed(1)+' 兆字节 · '+text}
+function showClips(){
+ $('clipCount').textContent=rec.clips.length;
+ $('clearClips').disabled=!rec.clips.length||!!rec.pending;
+ $('noClips').hidden=!!rec.clips.length;
+}
+function removeClip(c){
+ c.el.querySelector('video').pause();c.el.remove();URL.revokeObjectURL(c.url);
+ rec.clips=rec.clips.filter(x=>x!==c);showClips();
+}
+async function uploadClip(c){
+ rec.pending++;showClips();clipStatus(c,'上传中');
+ const remove=c.el.querySelector('[data-remove]');remove.disabled=true;
+ const body=new FormData();body.append('file',c.blob,c.name);
+ for(const key of ['id','sessionId','createdAt'])body.append(key,c[key]||'');
+ const control=new AbortController(),timeout=setTimeout(()=>control.abort(),CONFIG.video.uploadTimeout);
+ try{
+  const res=await fetch(c.endpoint,{method:'POST',body,credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:control.signal});
+  if(!res.ok)throw Error();
+  clipStatus(c,'已上传');c.uploaded=true;
+ }catch{
+  clipStatus(c,'上传失败，已暂存');
+  const retry=document.createElement('button');retry.className='btn';retry.textContent='重试';
+  retry.onclick=()=>{retry.remove();uploadClip(c)};remove.before(retry);
+ }finally{clearTimeout(timeout);remove.disabled=false;rec.pending--;showClips()}
+}
+function segment(){
+ if(!rec.stream||!rec.active)return;
+ if(remaining()<likelySize()){stopCamera('暂存空间不足。请先下载并移除部分录像，或缩短分段。');return}
+ const parts=[],start=Date.now(),sessionId=store.current()?.id||null,endpoint=rec.upload;
+ let recorder;
+ try{
+  const mime=CONFIG.video.formats.find(f=>MediaRecorder.isTypeSupported?.(f));
+  const opts={videoBitsPerSecond:CONFIG.video.bitrate};
+  if(mime)opts.mimeType=mime;
+  try{recorder=new MediaRecorder(rec.stream,opts)}catch{recorder=new MediaRecorder(rec.stream)}
+  rec.recorder=recorder;rec.since=start;rec.part++;
+  recorder.ondataavailable=e=>{if(e.data?.size)parts.push(e.data)};
+  recorder.onerror=()=>stopCamera('录制中断。请检查可用空间与摄像头权限。');
+  recorder.onstop=()=>{
+   clearTimeout(rec.timer);rec.recorder=null;
+   const end=Date.now(),type=recorder.mimeType||parts[0]?.type||'video/mp4';
+   if(!parts.length){stopCamera('未获取到有效视频，请重新录制。');showCamera();return}
+   const blob=new Blob(parts,{type}),createdAt=new Date(start).toISOString();
+   const id=crypto.randomUUID?.()||Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
+   addClip({id,sessionId,createdAt,updatedAt:new Date(end).toISOString(),deletedAt:null,ms:end-start,endpoint,blob,url:URL.createObjectURL(blob),name:'训练录像-'+start+(type.includes('webm')?'.webm':'.mp4')});
+   if(rec.active)segment();else showCamera();
+  };
+  recorder.start();
+  rec.timer=setTimeout(()=>{if(recorder.state==='recording')recorder.stop()},Number($('segments').value)*1000);
+  showCamera();
+ }catch{rec.recorder=null;stopCamera('浏览器无法使用当前录像格式，请尝试更新浏览器。')}
+}
+function startRecording(endpoint=''){
+ if(!rec.stream||rec.active||rec.recorder)return;
+ rec.upload=endpoint;rec.part=0;rec.active=true;
+ videoNote('录制中，每 '+$('segments').value+' 秒分段。请保持页面在前台，切到后台将停止录制。');
+ segment();
+}
+$('cameraBtn').onclick=()=>{
+ if(!rec.stream)return openCamera();
+ if(rec.active)return stopCamera();
+ if(!$('uploadEnabled').checked)return startRecording();
+ try{
+  const url=new URL($('endpoint').value.trim());
+  if(url.protocol!=='https:'||url.username||url.password||url.hash)throw Error();
+  confirmAction('允许自动上传本轮录像？','每一段录像都会发送到 '+url.origin+'。请确认你信任该服务。','同意并录制',()=>startRecording(url.href));
+ }catch{notify('请填写有效的 HTTPS 接收地址。')}
+};
+$('uploadEnabled').onchange=e=>$('endpointFields').hidden=!e.target.checked;
+$('switchCamera').onclick=()=>{rec.facing=rec.facing==='environment'?'user':'environment';openCamera()};
+$('closeCamera').onclick=()=>stopCamera();
+$('clearClips').onclick=()=>confirmAction('移除本页全部录像？','尚未下载或上传的录像将无法找回。','确认移除',()=>rec.clips.slice().forEach(c=>{if(!c.el.querySelector('[data-remove]').disabled)removeClip(c)}),true);
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden&&rec.stream)stopCamera('页面进入后台，摄像头已关闭。');
+ if(!document.hidden){tick();if(ui.page==='history')renderHistory()}
+});
+window.addEventListener('pagehide',()=>stopCamera());
+window.addEventListener('beforeunload',e=>{
+ if(rec.active||rec.pending||rec.clips.some(c=>!c.uploaded)){e.preventDefault();e.returnValue=''}
+});
+
+/* 全局事件与首次渲染。没有训练记录时不自动创建会话。 */
+function render(){
+ $('demoBar').hidden=!store.demo;
+ $('warning').hidden=!store.warning;$('warning').textContent=store.warning;
+ for(const [id] of nav)$(id).hidden=ui.page!==id;
+ document.querySelectorAll('nav button').forEach(b=>mark(b,b.dataset.go===ui.page));
+ if(ui.page==='train')renderTrain();
+ if(ui.page==='analysis')renderAnalysis();
+ if(ui.page==='history')renderHistory();
+ showCamera();
+}
+function go(page){
+ ui.page=page;render();window.scrollTo(0,0);
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.go){
+  if(b.dataset.go==='history')ui.session=null;
+  if(b.dataset.go==='analysis'&&!CONFIG.periods.some(p=>p.key===ui.period)){ui.period='all';ui.trendZone=null;ui.anZone=null}
+  go(b.dataset.go);
+ }
+ if(b.dataset.edit)editShot(b.dataset.edit);
+ if(b.dataset.session){ui.session=b.dataset.session;go('history')}
+ if(b.hasAttribute('data-settings'))settings();
+});
+window.addEventListener('storage',e=>{
+ if(e.key===CONFIG.key||e.key===null){store.refresh();if(!store.demo){closeDialog();render();notify('其他页面更新了记录')}}
+});
+$('navigation').innerHTML=nav.map(([id,i,name])=>'<button data-go="'+id+'">'+icon(i)+name+'</button>').join('');
+document.querySelectorAll('[data-icon]').forEach(el=>el.insertAdjacentHTML('afterbegin',icon(el.dataset.icon)));
+document.querySelectorAll('.legend').forEach(el=>el.innerHTML=legend());
+$('segments').innerHTML=CONFIG.video.segments.map(t=>'<option value="'+t+'">'+(t<60?t+' 秒':t/60+' 分钟')+'</option>').join('');
+$('segments').value=CONFIG.video.initialSegment;
+$('videoLimit').textContent='录像默认不上传。临时容量约 '+CONFIG.video.maxMB+' 兆字节，接近上限会自动停止。刷新或退出后本页录像会丢失，请及时下载。分段切换可能有短暂间隔。';
+$('clips').innerHTML='<div id="noClips" class="empty">录制完成的片段会出现在这里</div>';
+if(!mediaOK)videoNote('本地文件或浏览器环境可能限制摄像头。请从 HTTPS 网站打开并允许摄像头访问。手动记录不受影响。');
+applyTheme();showClips();render();setInterval(tick,1000);
+</script>
+</body>
+</html>
