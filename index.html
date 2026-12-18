@@ -1947,7 +1947,8 @@ function createCloud(cfg,store,events){
    return problem(authError(r.error,'password'));
   }
   if(r.data?.user?.id!==uid||identity?.id!==uid)return problem('请重新核对当前账号。');
-  recovery=false;reauth=false;authProblem='';return true;
+  recovery=false;reauth=false;authProblem='';
+  status('密码已保存，正在核对云端数据。');schedule(0);return true;
  }
  async function sendSecurityCode(){
   if(!identity||!await requireAuth())return false;
@@ -1990,6 +1991,7 @@ function createCloud(cfg,store,events){
   const changed=store.key!==next;
   store.useAccount(next);identity=user||null;if(identity){authProblem='';handoff=''}
   if(changed)events.account(identity);
+  else if(identity)events.restored?.();
   status(identity?'已登录，正在核对云端数据。':'未登录 · 本机记录可正常使用');
   if(identity){schedule(0);if(events.access)checkAccess()}
  }
@@ -2195,6 +2197,11 @@ function createCloud(cfg,store,events){
 
 const cloud=createCloud(CONFIG,store,{
  status:syncNotice,
+ restored(){
+  // 慢网下用户可能已经打开登录框。恢复旧账号后同步刷新该面板和录像按钮。
+  if(['login','signup','recovery','mail','verify'].includes($('cloudForm')?.dataset.screen))cloudDialog();
+  uploadControls();renderClips();
+ },
  account(user){
   videoAccountChange();resetView();closeDialog();go('train');
   if(user){notify('已切换到账号资料库。');cloudDialog()}
