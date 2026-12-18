@@ -15,7 +15,8 @@ const CONFIG = {
   // 仅填 Supabase 项目 URL 与公开的 Publishable Key 或旧版 anon key。
   // anon key 可以公开，真正的权限靠 RLS。切勿在前端放置 secret 或 service_role。
   supabase:{
-    url:'', anonKey:'',
+    url:'https://njjzhhflxgrxqlohobkg.supabase.co',
+    anonKey:'sb_publishable_1IlGe2ay_UCRAMuyJbd6SQ_PTj7Bb5_',
     sdk:'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js',
     integrity:'sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7',
     pollMs:60000, delayMs:900, timeoutMs:15000
@@ -1609,8 +1610,8 @@ function cloudDialog(){
  (u?'<div class="setting"><b id="who"></b><button class="btn primary" id="syncNow">立即同步</button><button class="btn outline" id="checkCloud">检查连接</button>'+
  (guest?'<button class="btn" id="mergeGuest">合并未登录时的本机记录</button>':'')+
  '<p class="note">此账号单独保存。登录后先写本机，联网自动同步。退出后切回未登录时的资料库，账号缓存仍留在这台设备。</p><button class="textbtn danger" id="signOut">退出登录</button></div>':
- (p?'<div class="setting"><label for="email">邮箱魔法链接登录</label><input type="email" id="email" inputmode="email" placeholder="name@example.com" autocomplete="email" required><button class="btn primary" id="sendLink">发送登录链接</button><button class="btn outline" id="checkCloud">检查连接</button><p class="note">在当前浏览器中打开邮件链接。首次登录后，可预览并合并未登录时的记录。</p></div>':'')+
- '<details '+(!p?'open':'')+'><summary>Supabase 项目配置</summary><div class="setting"><label for="projectUrl">项目地址</label><input type="url" id="projectUrl" autocomplete="off" spellcheck="false" placeholder="https://项目编号.supabase.co"><label for="projectKey">公开密钥</label><input id="projectKey" autocomplete="off" spellcheck="false" placeholder="Publishable Key 或 anon key"><p class="note">只连接自己的项目。请先运行建表脚本。此配置只保存在当前浏览器，切勿输入 secret 或 service_role。</p><button class="btn outline" id="saveProject">保存配置并检查</button></div></details>')+
+ (p?'<div class="setting"><label for="email">邮箱魔法链接登录</label><input type="email" id="email" inputmode="email" placeholder="name@example.com" autocomplete="email" required><button class="btn primary" id="sendLink">发送登录链接</button><button class="btn outline" id="checkCloud">检查连接</button><p class="note">请用同一台设备的当前浏览器打开邮件链接。用同一邮箱登录，即可同步训练记录。</p></div>':'')+
+ '<details '+(!p?'open':'')+'><summary>'+(p?'高级设置 · 更换项目':'Supabase 项目配置')+'</summary><div class="setting"><label for="projectUrl">项目地址</label><input type="url" id="projectUrl" autocomplete="off" spellcheck="false" placeholder="https://项目编号.supabase.co"><label for="projectKey">公开密钥</label><input id="projectKey" autocomplete="off" spellcheck="false" placeholder="Publishable Key 或 anon key"><p class="note">已内置投篮追踪器的项目，正常登录无需修改。手动更换仅影响当前浏览器。切勿输入 secret 或 service_role。</p><button class="btn outline" id="saveProject">保存配置并检查</button></div></details>')+
  '<button class="textbtn" id="settingsBack">返回设置</button></div>');
  syncNotice();$('settingsBack').onclick=settings;
  const bind=(id,fn)=>{const b=$(id);if(b)b.onclick=async()=>{
