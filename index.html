@@ -814,6 +814,7 @@ h2 .icon,.videoHead .icon{color:var(--orange)}
      <p class="note" id="serverNote"></p>
      <button class="btn full outline" id="checkUpload">检查上传服务</button>
      <div id="uploadResult" role="status" class="note"></div>
+     <button class="textbtn full" id="probeR2" hidden>用无摄像头样片测试上传</button>
      <button class="btn full" id="uploadAll">上传全部</button>
      <div class="note" role="status" id="queueStatus"></div>
     </article>
@@ -2479,6 +2480,8 @@ function uploadControls(){
  $('serverNote').textContent=!signAPI?'尚未连接上传后台。录像会保存在本机，可先下载视频和清单。':
   !ready?'请登录内置项目的账号后上传。':rec.auto?'新录制的每段都会排队。切回手动模式会暂停未开始的任务。':'请自行确认已连接 Wi-Fi。浏览器无法可靠识别当前网络。';
  $('checkUpload').disabled=!ready||checkingStorage||!!rec.pending;
+ $('probeR2').disabled=!ready||checkingStorage||!!rec.pending||recBusy();
+ if(!ready)$('probeR2').hidden=true;
  $('uploadAll').disabled=!ready||!files.length||!!rec.pending;
  $('queueStatus').textContent=(rec.pending?'正在上传 · ':'')+'待传 '+files.length+' 段 · '+mb(files.reduce((s,r)=>s+r.size,0))+
    (files.some(m=>m.state==='queued')?' · '+(navigator.onLine?'失败后会重试':'等待网络'):'');
@@ -2533,7 +2536,10 @@ $('checkUpload').onclick=async()=>{
  try{
   const r=await uploadAPI('storage-check',uid,{},ctrl.signal);
   if(r.version!==2||!r.connected)throw Error('请检查后台版本');
-  if(uid===cloud.user?.id)uploadResult('账号与存储桶已连通。请录 10 秒，在录像库点「试传本段」验证写入。',true);
+  if(uid===cloud.user?.id){
+   uploadResult('账号与存储桶已连通。请录 10 秒，在录像库点「试传本段」验证写入。',true);
+   $('probeR2').hidden=!(window.MediaRecorder&&HTMLCanvasElement.prototype.captureStream&&crypto.subtle);
+  }
  }catch(e){if(uid===cloud.user?.id)uploadResult('检查失败 · '+uploadError(e))}
  finally{clearTimeout(alarm);checkingStorage=false;uploadControls()}
 };
@@ -2548,15 +2554,11 @@ function testOne(m){
   }catch{notify('未能加入试传队列，原片仍在本机。')}
  });
 }
-async function transfer(m){
- const blob=await videoStore.file(m.id);if(!blob||blob.size!==m.size)throw Error('文件不可用');
- const extra=jsonBlob(metaJSON(m));
- const body={sessionId:m.sessionId,segmentIndex:m.segmentIndex,startedAt:m.startedAt,type:m.type,size:m.size,metadataSize:extra.size};
- const ctrl=new AbortController(),alarm=setTimeout(()=>ctrl.abort(),vc.timeoutMs);
- try{
-  const signed=await uploadAPI('upload-url',m.queuedFor,body,ctrl.signal);
+// 真实录像和独立诊断样片共用两次直传及云端核验，不向桶传递登录令牌。
+async function putPair(uid,body,blob,extra,ctrl,stillHere){
+  const signed=await uploadAPI('upload-url',uid,body,ctrl.signal);
   for(const [url,file,kind] of [[signed.videoUrl,blob,'视频'],[signed.metadataUrl,extra,'清单']]){
-   if(!queueable(m)||new URL(url).protocol!=='https:')throw Error('签名或账号变化');
+   if(!stillHere()||new URL(url).protocol!=='https:')throw Error('签名或账号变化');
    let res;
    try{
     res=await fetch(url,{signal:ctrl.signal,redirect:'error',credentials:'omit',referrerPolicy:'no-referrer',
@@ -2564,9 +2566,73 @@ async function transfer(m){
    }catch(e){if(ctrl.signal.aborted)throw e;throw Error(kind+'上传中断，请检查网络和 R2 的 CORS')}
    if(!res.ok)throw Error(kind+'上传失败 '+res.status+'，请核对桶权限和签名');
   }
-  const check=await uploadAPI('upload-check',m.queuedFor,body,ctrl.signal);
-  if(!queueable(m)||check.verified!==true||check.size!==m.size||check.metadataSize!==extra.size)
+  const check=await uploadAPI('upload-check',uid,body,ctrl.signal);
+  if(!stillHere()||check.verified!==true||check.size!==blob.size||check.metadataSize!==extra.size)
    throw Error('云端文件尚未核验');
+  return check;
+}
+// 用本地绘制的色卡检测跨域写入。不会调用相机、麦克风或训练资料库。
+async function sampleClip(){
+ const canvas=document.createElement('canvas');canvas.width=480;canvas.height=270;
+ const ctx=canvas.getContext('2d'),stream=canvas.captureStream(12);
+ let timer,stop,timeout,recorder;
+ try{
+  recorder=recorderFor(stream);
+  return await new Promise((resolve,reject)=>{
+   const pieces=[];
+   recorder.ondataavailable=e=>{if(e.data?.size)pieces.push(e.data)};
+   recorder.onerror=()=>reject(Error('浏览器无法生成测试片，请使用本机录像试传'));
+   recorder.onstop=()=>{
+    const type=(recorder.mimeType||pieces[0]?.type||'').split(';')[0].toLowerCase();
+    if(!pieces.length||!['video/mp4','video/webm'].includes(type))return reject(Error('未生成有效样片，请直接试传本机片段'));
+    resolve(new Blob(pieces,{type}));
+   };
+   let i=0;
+   function frame(){
+    ctx.fillStyle='#101b2d';ctx.fillRect(0,0,480,270);
+    ctx.fillStyle='#fff';ctx.font='bold 28px sans-serif';ctx.fillText('投篮热区追踪器 · 上传测试',38,124);
+    ctx.fillStyle='#ff7238';ctx.fillRect(38,166,Math.min(++i*24,396),9);
+   }
+   recorder.start();frame();timer=setInterval(frame,82);
+   stop=setTimeout(()=>{if(recorder.state==='recording')recorder.stop()},1400);
+   timeout=setTimeout(()=>reject(Error('样片生成超时，请在网页前台重试')),8000);
+  });
+ }finally{
+  clearInterval(timer);clearTimeout(stop);clearTimeout(timeout);
+  stream.getTracks().forEach(t=>t.stop());
+ }
+}
+async function probeHash(file){
+ const value=await crypto.subtle.digest('SHA-256',await file.arrayBuffer());
+ return Array.from(new Uint8Array(value),x=>x.toString(16).padStart(2,'0')).join('');
+}
+$('probeR2').onclick=()=>{
+ if(!canUpload()||checkingStorage||recBusy()||rec.pending)return;
+ const uid=cloud.user.id;
+ confirmAction('用色卡样片试传？','将生成一段无声色卡和测试清单，上传到独立的诊断目录。核对内容一致后自动删除测试文件。不会打开摄像头或写入训练记录。','开始测试',async()=>{
+  if(uid!==cloud.user?.id||checkingStorage||recBusy()||rec.pending)return;
+  checkingStorage=true;uploadControls();
+  const ctrl=new AbortController(),alarm=setTimeout(()=>ctrl.abort(),60000);
+  try{
+   uploadResult('正在生成无声测试片…',true);
+   const blob=await sampleClip(),extra=jsonBlob({version:1,diagnostic:true,type:blob.type,size:blob.size,zones:[]});
+   const [videoHash,metadataHash]=await Promise.all([probeHash(blob),probeHash(extra)]);
+   const body={probe:true,sessionId:newId(),startedAt:Date.now(),segmentIndex:1,type:blob.type,size:blob.size,metadataSize:extra.size,videoHash,metadataHash};
+   uploadResult('正在直传并读回核对两份测试文件…',true);
+   const check=await putPair(uid,body,blob,extra,ctrl,()=>canUpload()&&cloud.user.id===uid);
+   if(!check.matched||!check.cleaned)throw Error('样片验证未完成，请核对服务版本');
+   if(uid===cloud.user?.id)uploadResult('样片测试通过 · '+blob.type.split('/')[1].toUpperCase()+' '+mb(blob.size)+' 和清单已读回，内容一致。两份测试文件已清理。',true);
+  }catch(e){if(uid===cloud.user?.id)uploadResult('样片测试未完成 · '+uploadError(e))}
+  finally{checkingStorage=false;clearTimeout(alarm);uploadControls()}
+ });
+};
+async function transfer(m){
+ const blob=await videoStore.file(m.id);if(!blob||blob.size!==m.size)throw Error('文件不可用');
+ const extra=jsonBlob(metaJSON(m));
+ const body={sessionId:m.sessionId,segmentIndex:m.segmentIndex,startedAt:m.startedAt,type:m.type,size:m.size,metadataSize:extra.size};
+ const ctrl=new AbortController(),alarm=setTimeout(()=>ctrl.abort(),vc.timeoutMs);
+ try{
+  await putPair(m.queuedFor,body,blob,extra,ctrl,()=>queueable(m));
   const now=stamp(Date.now());
   const saved=await videoStore.patch(m.id,{state:m.keepLocal?'tested':'sent',uploadedAt:now,verifiedAt:now,error:null,nextRetry:0},!m.keepLocal);
   if(saved&&m.keepLocal){
@@ -2603,7 +2669,7 @@ async function pump(){
  finally{worker=false;uploadControls()}
 }
 function videoAccountChange(){
- uploadResult('');
+ uploadResult('');$('probeR2').hidden=true;
  if(recBusy())stopCamera('资料库发生变化，已停止录制。');
  rec.auto=false;rec.sid=null;rec.library=null;rec.elapsed=0;rec.meta=[];rec.events=[];
  clearPlayers();renderClips();reloadLibrary().then(pump);
