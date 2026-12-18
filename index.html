@@ -11,6 +11,15 @@
 // 可调参数集中在这里。分区坐标均以面向篮筐的 600 × 400 半场为准，id 用作稳定的存储键。
 const CONFIG = {
   key:'shotTracker.v1', schema:1, chartUrl:'https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js',
+  backupDays:7, maxTagLength:120,
+  // 仅填 Supabase 项目 URL 与公开的 Publishable Key 或旧版 anon key。
+  // anon key 可以公开，真正的权限靠 RLS。切勿在前端放置 secret 或 service_role。
+  supabase:{
+    url:'', anonKey:'',
+    sdk:'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js',
+    integrity:'sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7',
+    pollMs:60000, delayMs:900, timeoutMs:15000
+  },
   zones:[
     {id:'lc',name:'左底角三分',label:'左底角',x:46,y:83,path:'M0 0H86V155H0Z'},
     {id:'ls',name:'左侧近投',label:'左近投',x:153,y:67,path:'M86 0H220V128H86Z'},
@@ -379,6 +388,32 @@ h1{font-size:21px}
 }
 @media(max-width:340px){.keyboard{gap:3px}.keyboard button{border-radius:8px}.zone.tight:not(.scored){font-size:10px}.formBody .fieldhead{margin-bottom:8px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.shotTags{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#tagRow{margin:0 0 12px}
+.tagTools{gap:12px}
+.tagTools .textbtn{font-size:13px;min-width:44px}
+#backupNotice,#syncNotice{margin-bottom:12px;padding:4px 14px}
+#backupNotice button,#syncNotice button{color:inherit}
+.setting input{width:100%}
+.setting label,.setting p{overflow-wrap:anywhere}
+.dataButtons{display:grid;gap:9px;grid-template-columns:1fr 1fr}
+.dataButtons .btn{padding:0 10px;font-size:14px}
+#backup,#backupNow{color:var(--orange);background:var(--wash)}
+#backup{border:1px solid var(--accent)}
+#syncLink{padding:12px 14px;background:var(--soft);text-align:left;display:flex;white-space:normal;justify-content:space-between}
+#syncLink .note{font-weight:400;display:block;margin-top:3px;overflow-wrap:anywhere}
+#cloudFeedback{white-space:pre-line;overflow-wrap:anywhere;background:var(--soft);border-radius:12px;padding:12px 15px}
+#cloudFeedback.good{color:var(--safe)}
+#cloudFeedback.error{color:var(--warn)}
+#cloudForm{gap:15px}
+#cloudForm details summary,#settingsBody summary{font-weight:600;cursor:pointer;line-height:44px}
+#cloudForm .btn,#settingsBody .btn{min-height:46px}
+.previewNums{display:grid;grid-template-columns:1fr 1fr 1fr;text-align:center;background:var(--soft);border-radius:14px;padding:16px 3px;font-size:13px;color:var(--sub);margin:10px 0 18px}
+.previewNums b{display:block;font-size:23px;color:var(--ink)}
+.previewNums div+div{border-left:1px solid var(--border)}
+#settingsBody{gap:15px}
+#settingsBody .divider{padding-top:14px}
+@media(max-width:375px){.tagTools{gap:5px}.tagTools .pin{padding:0 6px}.tagTools .textbtn{font-size:12px}.tagTools .pin .icon:first-child{display:none}}
 </style>
 </head>
 <body>
@@ -399,6 +434,8 @@ h1{font-size:21px}
  <div id="warning" class="busybar" role="alert" hidden></div>
  <div id="demoBar" class="busybar" hidden>示例模式 · 与个人记录分开保存<button class="textbtn" id="leaveDemo">返回个人数据</button></div>
  <div id="cameraBar" class="busybar" hidden><span id="cameraSummary"></span><button class="textbtn" data-go="video">查看录像</button></div>
+ <div id="backupNotice" class="busybar" hidden><span id="daysWithoutBackup"></span><button id="backupNow" class="textbtn">导出数据</button></div>
+ <div id="syncNotice" class="busybar" hidden><span id="syncNote"></span><button class="textbtn" data-settings>查看</button></div>
  <section id="train" class="stack">
   <div class="banner">
    <svg class="art" viewBox="0 0 500 180" aria-hidden="true">
@@ -448,7 +485,8 @@ h1{font-size:21px}
     <div class="legend"></div>
    </article>
    <article class="card" id="entry">
-    <div class="title"><h2 data-icon="bolt">快速记录</h2><button class="pin" id="chooseZone"></button></div>
+    <div class="title"><h2 data-icon="bolt">快速记录</h2><div class="row tagTools"><button id="tagToggle" class="textbtn" aria-expanded="false" aria-controls="tagRow">＋标签</button><button class="pin" id="chooseZone"></button></div></div>
+    <div id="tagRow" hidden><input id="tags" class="full" aria-label="本组标签" placeholder="标签用逗号分隔，例 接球投篮、急停"></div>
     <div class="formBody" id="form"></div>
    </article>
   </div>
@@ -506,9 +544,20 @@ h1{font-size:21px}
 <script>
 'use strict';
 /* 数据层。只处理持久化、校验与统计，不访问 DOM。 */
+function localDate(t,sep=''){
+ const d=new Date(t);
+ return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join(sep);
+}
+function tagList(r){
+ const value=r.tags??r.tag??[];
+ const arr=typeof value==='string'?value.split(/[,，、]/):value;
+ if(!Array.isArray(arr)||arr.some(t=>typeof t!=='string')||arr.join('、').length>CONFIG.maxTagLength)throw Error('标签格式有误或过长。');
+ return Array.from(new Set(arr.map(t=>t.trim()).filter(Boolean)));
+}
 function createStore(getStorage, cfg) {
  const empty=()=>({version:cfg.schema,sessions:[],shots:[]});
  let db=empty(), demo=false, sample=null, raw=null, storage, problem='', locked=false;
+ let key=cfg.key,onWrite=()=>{};
  const preferences={theme:'system'};
  const validZone=id=>cfg.zones.some(z=>z.id===id);
  const validRpe=n=>n===null||cfg.rpe.some(r=>r.value===n);
@@ -533,6 +582,7 @@ function createStore(getStorage, cfg) {
   const date=t=>typeof t==='string'&&Number.isFinite(Date.parse(t));
   const ids=new Set(),sessions=new Map();
   function base(r){
+   if(typeof r?.id==='string')r.id=r.id.toLowerCase();
    check(r&&typeof r.id==='string'&&/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(r.id)&&!ids.has(r.id));
    ids.add(r.id);check(date(r.createdAt)&&date(r.updatedAt)&&(r.deletedAt===null||date(r.deletedAt))&&whole(r.elapsedMs));
   }
@@ -543,45 +593,60 @@ function createStore(getStorage, cfg) {
   }
   check(data.sessions.filter(s=>!s.deletedAt&&!s.endedAt).length<=1);
   for(const r of data.shots){
-   base(r);validateShot(r);const s=sessions.get(r.sessionId);check(s&&(!s.deletedAt||r.deletedAt)&&date(r.recordedAt));
+   base(r);validateShot(r);
+   if(r.tags!=null||r.tag!=null)r.tags=tagList(r);
+   if(typeof r.sessionId==='string')r.sessionId=r.sessionId.toLowerCase();
+   const s=sessions.get(r.sessionId);check(s&&(!s.deletedAt||r.deletedAt)&&date(r.recordedAt));
   }
   return data;
  }
  function read(){
-  raw=storage.getItem(cfg.key);
+  raw=storage.getItem(key);
   db=raw===null?empty():validate(JSON.parse(raw));
   problem='';locked=false;
  }
  try{
-  storage=getStorage();read();
+  storage=getStorage();
+  const saved=storage.getItem(cfg.key+'.active');
+  if(saved?.startsWith(cfg.key+'.account.')&&/^[a-z0-9.-]+$/i.test(saved))key=saved;
+  read();
   const stored=storage.getItem(cfg.key+'.theme');
   if(['dark','light','system'].includes(stored))preferences.theme=stored;
  }catch(e){
-  if(raw!==null){locked=true;problem='本机记录无法读取，已保护原始内容。可在设置中导出原始文件或恢复备份。'}
+  if(raw!==null){locked=true;problem='本机记录无法读取，已保护原始内容。可在设置中导出原始文件以便排查。'}
   else{storage=null;problem='浏览器未提供本地存储。当前记录只在本页有效，请在离开前导出备份。'}
  }
  // 先写入，再替换内存快照。写入失败时保留旧记录和未提交的输入。
- function commit(next,replace=false){
+ function commit(next,replace=false,fromCloud=false){
   if(demo){sample=next;return}
-  if(locked&&!replace)throw Error('原始数据已保护，请先在设置中恢复或清空。');
+  if(locked&&!replace)throw Error('原始数据已保护，请先在设置中导出原始文件。');
   if(storage){
    const json=JSON.stringify(next);
    try{
-    if(storage.getItem(cfg.key)!==raw){
+    if(storage.getItem(key)!==raw){
      read();throw Error('其他页面已修改记录，已刷新，请核对后重试。');
     }
-    storage.setItem(cfg.key,json);raw=json;
+    storage.setItem(key,json);raw=json;
    }catch(e){
     if(e.message.startsWith('其他页面'))throw e;
     throw Error('未保存。请检查存储权限或剩余空间，先导出备份。');
    }
    locked=false;problem='';
   }
-  db=next;
+  db=next;if(!fromCloud)onWrite();
  }
  function change(fn){
   const next=JSON.parse(JSON.stringify(source()));
-  const result=fn(next,Date.now());commit(next);return result;
+  const result=fn(next,Date.now());
+  // 同毫秒写入和设备时钟回退时，单条记录的版本仍严格递增。
+  for(const k of ['sessions','shots'])next[k].forEach((r,i)=>{
+   const old=source()[k][i];
+   if(old&&JSON.stringify(old)!==JSON.stringify(r)&&Date.parse(r.updatedAt)<=Date.parse(old.updatedAt)){
+    r.updatedAt=iso(Date.parse(old.updatedAt)+1);
+    if(r.deletedAt&&!old.deletedAt)r.deletedAt=r.updatedAt;
+   }
+  });
+  commit(next);return result;
  }
  function addSession(d,t){
   const s={...meta(t),startedAt:iso(t),runningSince:iso(t),elapsedMs:0,endedAt:null};
@@ -603,7 +668,7 @@ function createStore(getStorage, cfg) {
  }
  function save(values,id=null){
   const {zoneId,attempted,made,rpe}=values;
-  const fields={zoneId,attempted,made,rpe};validateShot(fields);
+  const fields={zoneId,attempted,made,rpe,tags:tagList(values)};validateShot(fields);
   return change((d,t)=>{
    if(id){
     const row=d.shots.find(r=>r.id===id&&!r.deletedAt);
@@ -687,12 +752,138 @@ function createStore(getStorage, cfg) {
   }
   demo=true;
  }
+ // 本地文件按 ID 追加。当前库中同 ID 的内容（包括删除标记）始终优先。
+ function preview(input){
+  if(!input||input.version!==cfg.schema||!Array.isArray(input.sessions)||!Array.isArray(input.shots))
+   throw Error('请选择本工具导出的版本 '+cfg.schema+' JSON 备份。');
+  const base=source(),seen=new Set(),existing=new Set([...base.sessions,...base.shots].map(x=>x.id));
+  const unique=items=>items.filter(r=>{
+   if(!r||typeof r.id!=='string')throw Error('文件包含无效的记录编号。');
+   r.id=r.id.toLowerCase();
+   if(seen.has(r.id))return false;
+   seen.add(r.id);return true;
+  });
+  const data=validate({version:cfg.schema,sessions:unique(input.sessions),shots:unique(input.shots)});
+  const added=[],shots=[],parents=new Map(base.sessions.map(s=>[s.id,s]));
+  let closed=0;
+  for(const item of data.sessions){
+   if(item.deletedAt||existing.has(item.id))continue;
+   const s={...item};
+   if(running(base)&&!s.endedAt){
+    // 本机正在训练时，导入的另一场未结束训练按最后活动时间归档。
+    s.elapsedMs=Math.max(s.elapsedMs,...data.shots.filter(r=>r.sessionId===s.id).map(r=>r.elapsedMs));
+    s.runningSince=null;s.endedAt=s.updatedAt;s.updatedAt=iso(Math.max(Date.now(),Date.parse(s.updatedAt)+1));closed++;
+   }
+   added.push(s);parents.set(s.id,s);
+  }
+  for(const r of data.shots){
+   const parent=parents.get(r.sessionId);
+   if(!r.deletedAt&&!existing.has(r.id)&&parent&&!parent.deletedAt)shots.push(r);
+  }
+  const skipped=input.sessions.length+input.shots.length-added.length-shots.length;
+  return {base,added,shots,closed,skipped};
+ }
+ function merge(plan){
+  if(plan.base!==source())throw Error('记录已变化，请重新选择备份并核对新增数量。');
+  if(!plan.added.length&&!plan.shots.length)return;
+  const next={version:cfg.schema,sessions:plan.base.sessions.concat(plan.added),shots:plan.base.shots.concat(plan.shots)};
+  next.shots.sort((a,b)=>Date.parse(a.recordedAt)-Date.parse(b.recordedAt));
+  commit(validate(next));
+ }
+ function csv(){
+  const cell=v=>{
+   let t=String(v??'');
+   if(/^[\s\u0000-\u001f]*[=+\-@＝＋－＠]/.test(t))t="'"+t;
+   return '"'+t.replace(/"/g,'""')+'"';
+  };
+  const lines=[['日期','场次','区域','出手','命中','RPE','标签']];
+  for(const r of rows())lines.push([localDate(r.recordedAt,'-'),r.sessionId,cfg.zones.find(z=>z.id===r.zoneId).name,
+    r.attempted,r.made,r.rpe,tagList(r).join('、')]);
+  return '\uFEFF'+lines.map(line=>line.map(cell).join(',')).join('\r\n')+'\r\n';
+ }
+ function backupState(now=Date.now()){
+  if(demo||locked)return {last:0,days:0};
+  let last=0;
+  try{last=Number(storage?.getItem(key+'.backup'))||0}catch{}
+  const start=db.sessions.reduce((t,s)=>s.deletedAt?t:Math.min(t,Date.parse(s.createdAt)),Infinity);
+  const day=t=>{const d=new Date(t);return Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())};
+  const days=Number.isFinite(start)?Math.max(0,(day(now)-day(last||start))/86400000):0;
+  return {last,days};
+ }
+ function noteBackup(){
+  if(!demo&&!locked)try{storage?.setItem(key+'.backup',String(Date.now()))}catch{}
+ }
+ function clear(){
+  if(demo||locked){commit(empty(),true);return}
+  change((d,t)=>{
+   for(const row of [...d.sessions,...d.shots]){
+    if(row.deletedAt)continue;
+    if(row.runningSince){row.elapsedMs=elapsed(row,t);row.runningSince=null}
+    row.updatedAt=row.deletedAt=iso(Math.max(t,Date.parse(row.updatedAt)+1));
+   }
+  });
+ }
+ // 每个项目和用户独立保存。退出后回到原来的本机库，示例数据不参与同步。
+ function useAccount(nextKey){
+  if(!storage||key===nextKey)return;
+  const content=storage.getItem(nextKey);
+  const value=content===null?empty():validate(JSON.parse(content));
+  if(nextKey===cfg.key)storage.removeItem(cfg.key+'.active');
+  else storage.setItem(cfg.key+'.active',nextKey);
+  db=value;raw=content;key=nextKey;locked=false;problem='';demo=false;sample=null;
+ }
+ function guestData(){
+  const text=storage?.getItem(cfg.key);
+  return text?validate(JSON.parse(text)):empty();
+ }
+ // 云端使用更新时间合并。请求进行中产生的本地改动保留到下一轮。
+ function receive(remote,ownerKey){
+  if(locked||demo||ownerKey!==key||key===cfg.key)throw Error('当前资料库已切换。');
+  if(remote?.version!==cfg.schema||!Array.isArray(remote.sessions)||!Array.isArray(remote.shots))throw Error('云端结构与当前版本不符。');
+  const next=empty();let pending=false;
+  for(const group of ['sessions','shots']){
+   const index=new Map(db[group].map(row=>[row.id,row]));
+   const found=new Set();
+   for(const row of remote[group]){
+    for(const prop of ['createdAt','updatedAt','deletedAt','startedAt','endedAt','recordedAt','runningSince'])
+     if(row[prop]!=null)row[prop]=iso(Date.parse(row[prop]));
+    const was=index.get(row.id),dt=was?Date.parse(was.updatedAt)-Date.parse(row.updatedAt):-1;
+    if(dt>0||(dt===0&&was.deletedAt&&!row.deletedAt))pending=true;
+    else index.set(row.id,row);
+    found.add(row.id);
+   }
+   if(db[group].some(r=>!found.has(r.id)))pending=true;
+   next[group]=Array.from(index.values());
+  }
+  const parents=new Map(next.sessions.map(s=>[s.id,s]));
+  next.shots=next.shots.map(r=>{
+   const parent=parents.get(r.sessionId);
+   if(!parent?.deletedAt||r.deletedAt)return r;
+   pending=true;
+   return {...r,deletedAt:parent.deletedAt,updatedAt:iso(Math.max(Date.parse(parent.updatedAt),Date.parse(r.updatedAt))+1)};
+  }).sort((a,b)=>Date.parse(a.recordedAt)-Date.parse(b.recordedAt));
+  // 两台手机离线各开了一场，保留最近操作的计时器，其余场次归档。
+  const active=next.sessions.filter(s=>!s.deletedAt&&!s.endedAt)
+    .sort((a,b)=>Date.parse(b.updatedAt)-Date.parse(a.updatedAt)||a.id.localeCompare(b.id));
+  for(const s of active.slice(1)){
+   const stop=Math.max(Date.parse(s.updatedAt),Date.parse(s.startedAt));
+   next.sessions[next.sessions.indexOf(s)]={...s,elapsedMs:elapsed(s,stop),endedAt:iso(stop),runningSince:null,updatedAt:iso(Math.max(Date.now(),stop+1))};pending=true;
+  }
+  validate(next);
+  const changed=JSON.stringify(next)!==JSON.stringify(db);
+  if(changed)commit(next,false,true);
+  return {changed,pending};
+ }
  return {timer,save,remove,validate,elapsed,current,sessions,rows,totals,zones,analyze,loadDemo,
   leaveDemo(){demo=false;sample=null},
   get demo(){return demo},get warning(){return demo?'':problem},get theme(){return preferences.theme},
   setTheme(v){preferences.theme=v;try{storage?.setItem(cfg.key+'.theme',v)}catch{}},
   backup(){return locked&&!demo?raw:JSON.stringify(source(),null,2)},
-  restore(data){commit(validate(data),true)},clear(){commit(empty(),true)},
+  preview,merge,csv,backupState,noteBackup,clear,useAccount,guestData,receive,
+  get key(){return key},get ready(){return !!storage&&!locked&&!demo},
+  get locked(){return locked&&!demo},
+  snapshot(){return JSON.parse(JSON.stringify(db))},
+  onWrite(f){onWrite=f},
   refresh(){if(storage)try{read()}catch{locked=true;problem='本机记录读取失败，已暂停写入。请在设置中检查备份。'}}
  };
 }
@@ -739,7 +930,7 @@ const pct=n=>n===null?'—':Number(n.toFixed(1))+'%';
 const zoneName=id=>CONFIG.zones.find(z=>z.id===id).name;
 const heat=n=>n===null?null:CONFIG.heat.filter(h=>n>=h.from).pop();
 const nav=[['train','target','投篮训练'],['analysis','chart','数据分析'],['history','history','训练历史'],['video','camera','训练录像']];
-const fresh=()=>({zoneId:CONFIG.initialZone,attempted:CONFIG.initialAttempts,made:null,rpe:null,custom:false});
+const fresh=()=>({zoneId:CONFIG.initialZone,attempted:CONFIG.initialAttempts,made:null,rpe:null,tags:[],custom:false});
 const ui={page:'train',scope:'current',period:'all',record:fresh(),session:null,anZone:null,trendZone:null};
 let toastTimer,focusBefore,plot=null;
 function notify(message){
@@ -750,6 +941,7 @@ function attempt(fn){
  try{return fn()}catch(e){notify(e.message||'操作未完成，请重试。');render();return false}
 }
 function dialog(title,body){
+ $('toast').hidden=true;
  if($('overlay').hidden)focusBefore=document.activeElement;
  $('dialog').innerHTML='<div class="title"><h2 id="dialogTitle">'+title+'</h2><button class="round" data-close aria-label="关闭">'+icon('close')+'</button></div>'+body;
  $('overlay').hidden=false;document.body.style.overflow='hidden';$('dialog').scrollTop=0;
@@ -855,7 +1047,15 @@ function formHTML(v,editing){
 function resultText(v){return validScore(v)?v.made+' / '+v.attempted+'　'+pct(store.totals([v]).rate):''}
 function validScore(v){return Number.isInteger(v.attempted)&&v.attempted>=1&&v.attempted<=CONFIG.maxAttempts&&Number.isInteger(v.made)&&v.made>=0&&v.made<=v.attempted}
 function initForm(root,v,editing=false){
- const draw=()=>root.innerHTML=formHTML(v,editing);
+ const draw=()=>{
+  root.innerHTML=formHTML(v,editing);
+  if(editing){
+   const label=document.createElement('label');label.className='setting';label.textContent='标签（选填）';
+   const field=document.createElement('input');field.value=tagList(v).join('、');field.maxLength=CONFIG.maxTagLength;
+   field.placeholder='如 接球投篮、运球急停';field.oninput=()=>{v.tags=field.value};
+   label.append(field);root.querySelector('[data-save]').before(label);
+  }else updateTags();
+ };
  draw();
  root.oninput=e=>{
   const field=e.target.dataset.field;if(!field)return;
@@ -875,7 +1075,7 @@ function initForm(root,v,editing=false){
     if(editing){closeDialog();notify('已保存修改')}
     else{
      notify(zoneName(v.zoneId)+' · '+v.attempted+' 投 '+v.made+' 中'+(!sid?'，已开始计时':''));
-     v.made=null;v.rpe=null;
+     v.made=null;v.rpe=null;v.tags=[];
     }
     render();
    });return;
@@ -893,6 +1093,21 @@ function initForm(root,v,editing=false){
   if('custom' in d){const field=root.querySelector('[data-field="attempted"]');field.focus();field.select()}
  };
 }
+function updateTags(){
+ const v=ui.record.tags;
+ $('tags').value=Array.isArray(v)?v.join('、'):v;
+ $('tagRow').hidden=!$('tags').value;
+ $('tagToggle').setAttribute('aria-expanded',String(!$('tagRow').hidden));
+ $('tagToggle').textContent=$('tagRow').hidden?'＋标签':'标签';
+}
+$('tags').maxLength=CONFIG.maxTagLength;
+$('tags').oninput=e=>ui.record.tags=e.target.value;
+$('tagToggle').onclick=()=>{
+ $('tagRow').hidden=!$('tagRow').hidden;
+ $('tagToggle').setAttribute('aria-expanded',String(!$('tagRow').hidden));
+ $('tagToggle').textContent=$('tagRow').hidden?($('tags').value?'已加标签':'＋标签'):'标签';
+ if(!$('tagRow').hidden)$('tags').focus();
+};
 function selectZone(id){
  ui.record.zoneId=id;drawTrainMap();
  if(matchMedia('(max-width:800px)').matches){
@@ -916,16 +1131,21 @@ $('chooseZone').onclick=()=>{
   const z=e.target.closest('[data-pick]');if(z){closeDialog();selectZone(z.dataset.pick)}
  };
 };
+function labelHTML(r){
+ const tags=tagList(r);if(!tags.length)return '';
+ const el=document.createElement('div');el.className='muted small shotTags';
+ el.textContent=tags.join('、');return el.outerHTML;
+}
 function rowsHTML(list){
  if(!list.length)return '<div class="empty">'+icon('list')+'还没有记录，选好区域后记下第一组</div>';
  return list.slice().reverse().map((r,i)=>{
   const effort=CONFIG.rpe.find(e=>e.value===r.rpe);
-  return '<div class="listrow"><div class="num">第 '+(list.length-i)+' 组</div><div class="grow"><strong>'+zoneName(r.zoneId)+'</strong><div class="muted small">用时 '+duration(r.elapsedMs)+'</div></div><div class="score">'+r.made+' / '+r.attempted+'</div><div class="rate">'+pct(store.totals([r]).rate)+'</div><div class="mood">'+(effort?face(effort)+'<span>'+effort.label+'</span>':'—')+'</div><button class="round" aria-label="编辑第 '+(list.length-i)+' 组" data-edit="'+r.id+'">'+icon('edit')+'</button></div>';
+  return '<div class="listrow"><div class="num">第 '+(list.length-i)+' 组</div><div class="grow"><strong>'+zoneName(r.zoneId)+'</strong><div class="muted small">用时 '+duration(r.elapsedMs)+'</div>'+labelHTML(r)+'</div><div class="score">'+r.made+' / '+r.attempted+'</div><div class="rate">'+pct(store.totals([r]).rate)+'</div><div class="mood">'+(effort?face(effort)+'<span>'+effort.label+'</span>':'—')+'</div><button class="round" aria-label="编辑第 '+(list.length-i)+' 组" data-edit="'+r.id+'">'+icon('edit')+'</button></div>';
  }).join('');
 }
 function editShot(id){
  const r=store.rows().find(r=>r.id===id);if(!r)return;
- const draft={...r,custom:!CONFIG.attempts.includes(r.attempted)};
+ const draft={...r,tags:tagList(r),custom:!CONFIG.attempts.includes(r.attempted)};
  dialog('编辑记录','<div class="between" style="margin-bottom:14px"><select id="editZone" aria-label="投篮区域">'+CONFIG.zones.map(z=>'<option value="'+z.id+'">'+z.name+'</option>').join('')+'</select><button class="textbtn danger" id="deleteRow">'+icon('bin')+'删除本组</button></div><div id="editForm" class="formBody"></div>');
  $('editZone').value=r.zoneId;$('editZone').onchange=e=>draft.zoneId=e.target.value;
  initForm($('editForm'),draft,true);
@@ -1067,7 +1287,7 @@ function renderAnalysis(){
 }
 $('periods').onclick=e=>{const b=e.target.closest('button');if(b){ui.period=b.dataset.period;ui.anZone=null;ui.trendZone=null;renderAnalysis()}};
 
-/* 偏好和本地备份。导入前验证，整份替换需要再次确认。 */
+/* 偏好与备份。先校验并预览，确认后只追加新记录。 */
 function resetView(){
  ui.record=fresh();ui.anZone=null;ui.trendZone=null;ui.session=null;ui.period='all';ui.scope='current';
 }
@@ -1079,37 +1299,361 @@ function switchDemo(on){
 $('leaveDemo').onclick=()=>switchDemo(false);
 function settings(){
  const demo=store.demo,blocked=!!rec.stream||rec.opening;
- dialog('设置','<div class="stack"><div class="setting"><h3>外观</h3><div class="segmented" id="themes">'+[['system','跟随系统'],['light','浅色'],['dark','深色']].map(([key,v])=>'<button data-theme="'+key+'" class="'+(store.theme===key?'active':'')+'">'+v+'</button>').join('')+'</div></div>'+
- '<div class="setting divider"><h3>数据管理'+(demo?' · 示例模式':'')+'</h3><p class="note">'+(demo?'仅操作临时示例。返回个人数据后，本次示例修改将丢弃。':'训练记录仅保存在当前浏览器。更换设备、文件路径、网站或清理浏览器前，请先导出备份。备份不包含录像。')+'</p>'+
- '<div class="row"><button class="btn grow" id="backup">'+icon('download')+'导出备份</button><button class="btn grow" id="restore" '+(blocked?'disabled':'')+'>恢复备份</button></div>'+
- '<button class="btn outline" id="demo" '+(blocked?'disabled':'')+'>'+(demo?'返回个人数据':'载入示例数据')+'</button>'+
- '<button class="btn danger" id="eraseAll" '+(blocked?'disabled':'')+'>一键清空</button>'+(blocked?'<p class="note">关闭摄像头后可切换或替换数据。</p>':'')+'</div>'+
- '<div class="setting divider"><h3>训练说明</h3><p class="note">面向篮筐选择区域。投篮前点击「开始训练」可准确计时，也可在保存首组时自动开始。暂停时仍能补记，组别沿用暂停时的用时。每组的体力感受可再次点选取消。</p><p class="note">主观用力程度（RPE）从 2 到 10，对应轻松到力竭。分析只反映记录中的差异。</p></div></div>');
+ const last=store.backupState().last;
+ dialog('设置','<div class="stack" id="settingsBody"><div class="setting"><h3>外观</h3><div class="segmented" id="themes">'+[['system','跟随系统'],['light','浅色'],['dark','深色']].map(([key,v])=>'<button data-theme="'+key+'" class="'+(store.theme===key?'active':'')+'">'+v+'</button>').join('')+'</div></div>'+
+ '<div class="setting divider"><h3>数据备份'+(demo?' · 示例模式':store.key===CONFIG.key?' · 本机':' · 账号')+'</h3>'+
+ '<p class="note" id="lastBackup">'+(demo?'示例与个人数据隔离，退出后示例修改会丢弃。':(last?'上次导出 JSON 为 '+when(last,true)+'。':'本机尚未导出 JSON。')+'完整备份含删除标记，不含录像。')+'</p>'+
+ '<div class="dataButtons"><button class="btn" id="backup">'+icon('download')+'导出数据</button><button class="btn" id="restore" '+(blocked||store.locked?'disabled':'')+'>导入数据</button></div>'+
+ '<button class="btn outline full" id="csv" '+(store.locked?'disabled':'')+'>导出 CSV</button><p class="note">导入前可预览，只添加新记录。CSV 仅含有效的投篮组，适合在表格中查看。</p></div>'+
+ (!demo?'<button id="syncLink"><span class="grow">云同步<span class="note" id="syncLabel"></span></span>'+icon('next')+'</button>':'')+
+ '<div class="setting divider"><div class="dataButtons"><button class="btn" id="demo" '+(blocked?'disabled':'')+'>'+(demo?'返回个人数据':'载入示例数据')+'</button>'+
+ '<button class="btn danger" id="eraseAll" '+(blocked?'disabled':'')+'>一键清空</button></div>'+(blocked?'<p class="note">关闭摄像头后可导入或切换数据。</p>':'')+'</div>'+
+ '<details><summary>训练说明</summary><p class="note">面向篮筐选择区域。可先开始训练计时，或在保存首组时自动开始。暂停时也能补记。点「＋标签」给本组添加备注，可在编辑时修改。</p><p class="note">主观用力程度（RPE）从 2 到 10，对应轻松到力竭。可再次点选取消。</p></details></div>');
  $('themes').onclick=e=>{
   const b=e.target.closest('button');if(!b)return;
   store.setTheme(b.dataset.theme);applyTheme();
   $('themes').querySelectorAll('button').forEach(k=>mark(k,k===b));
  };
+ if(!demo){$('syncLink').onclick=cloudDialog;syncNotice()}
  $('demo').onclick=()=>switchDemo(!demo);
- $('backup').onclick=()=>{
-  const url=URL.createObjectURL(new Blob([store.backup()],{type:'application/json'}));
-  const a=document.createElement('a');a.href=url;a.download='投篮记录'+(demo?'示例':'')+'-'+Date.now()+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
- };
+ $('backup').onclick=()=>exportFile(false);
+ $('csv').onclick=()=>exportFile(true);
  $('restore').onclick=()=>{$('importFile').value='';$('importFile').click()};
- $('eraseAll').onclick=()=>confirmAction('一键清空'+(demo?'示例':'个人')+'记录？','将永久移除'+(demo?'当前示例':'当前浏览器中所有个人')+'训练和投篮记录。录像另行管理。此操作无法撤销。','确认清空',()=>{
+ $('eraseAll').onclick=()=>confirmAction('清空'+(demo?'示例':'当前资料库')+'？',demo?'移除当前示例记录。':store.locked?'将永久移除无法读取的本地文件，请先导出。':'将标记删除当前资料库的所有训练和投篮。'+(store.key!==CONFIG.key?'删除也将同步至此账号的其他设备。':'')+'旧备份不会覆盖删除标记。录像另行管理。','确认清空',()=>{
   store.clear();resetView();go('train');notify('记录已清空');
  },true);
 }
+function backupNotice(){
+ const state=store.backupState();
+ $('backupNotice').hidden=ui.page!=='train'||state.days<=CONFIG.backupDays;
+ $('daysWithoutBackup').textContent='已经 '+state.days+' 天没备份了';
+}
+function exportFile(csv){
+ attempt(()=>{
+  const blob=new Blob([csv?store.csv():store.backup()],{type:csv?'text/csv;charset=utf-8':'application/json;charset=utf-8'});
+  const url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;a.download='shot-tracker-'+localDate(Date.now())+(csv?'.csv':'.json');
+  try{document.body.append(a);a.click()}finally{a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)}
+  if(!csv&&!store.demo&&!store.locked){
+   store.noteBackup();backupNotice();
+   if($('lastBackup'))$('lastBackup').textContent='上次导出 JSON 为 '+when(Date.now(),true)+'。请确认文件已保存。';
+  }
+  notify('已发起下载，请确认文件已保存。');
+ });
+}
+function previewImport(input,guest=false){
+ const p=store.preview(input),n=p.added.length,m=p.shots.length;
+ dialog(guest?'合并本机记录':'导入预览','<div class="previewNums"><div><b>'+n+'</b>新增场次</div><div><b>'+m+'</b>新增投篮组</div><div><b>'+p.skipped+'</b>跳过记录</div></div>'+
+ '<p class="note">按唯一编号合并，重复项和已删除的记录会跳过。现有内容保持不变。'+(p.closed?'本机有训练进行中，导入的未结束训练将归档。':'')+(store.demo?'本次只导入示例库。':store.key!==CONFIG.key?'新增记录将同步到当前账号。':'')+'</p>'+
+ '<div class="actions"><button class="btn" data-close>取消</button><button class="btn primary" id="merge" '+(!n&&!m?'disabled':'')+'>'+(n||m?'确认合并':'无新增记录')+'</button></div>');
+ $('merge').onclick=()=>attempt(()=>{
+  store.merge(p);closeDialog();go('history');notify('已新增 '+n+' 场训练、'+m+' 组投篮');
+ });
+}
 $('settings').onclick=settings;
+$('backupNow').onclick=()=>exportFile(false);
 $('importFile').onchange=async e=>{
  const file=e.target.files[0];if(!file)return;
+ const scope=store.key,mode=store.demo;
  try{
-  const data=store.validate(JSON.parse(await file.text()));
-  confirmAction('恢复备份？','文件包含 '+data.shots.filter(r=>!r.deletedAt).length+' 组有效记录，将替换目前的'+(store.demo?'示例':'个人')+'数据。请确认已备份。','确认恢复',()=>{
-   store.restore(data);resetView();go('history');notify('已恢复备份');
-  },true);
- }catch{notify('无法恢复，请选择本工具导出的有效 JSON 文件。')}
+  const input=JSON.parse((await file.text()).replace(/^\uFEFF/,''));
+  if(store.key!==scope||store.demo!==mode)throw Error('资料库已切换，请重新导入。');
+  previewImport(input);
+ }catch(err){notify(err instanceof SyntaxError?'文件不是有效的 JSON，请检查备份。':err.message)}
 };
+/* 云同步层。未配置时不加载 SDK。项目密钥只接受可公开类型。 */
+function publicProject(url,anonKey){
+ const address=url.trim().replace(/\/$/,'').toLowerCase(),token=anonKey.trim();
+ if(!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(address))throw Error('请填写完整的 https://项目编号.supabase.co 地址。');
+ const ref=new URL(address).hostname.split('.')[0];
+ let valid=/^sb_publishable_[\w-]{12,}$/.test(token);
+ if(!valid)try{
+  const parts=token.split('.');
+  const payload=JSON.parse(atob(parts[1].replace(/-/g,'+').replace(/_/g,'/')));
+  valid=parts.length===3&&payload.role==='anon'&&(!payload.ref||payload.ref===ref);
+ }catch{}
+ if(!valid)throw Error('请使用该项目的 Publishable Key 或 anon key。禁止使用 secret 或 service_role。');
+ return {url:address,anonKey:token,ref};
+}
+function loadProject(){
+ try{
+  const cfg=CONFIG.supabase,stored=JSON.parse(localStorage.getItem(CONFIG.key+'.project')||'null');
+  const project=stored||cfg;
+  return project.url?publicProject(project.url,project.anonKey):null;
+ }catch{return null}
+}
+function loadSDK(){
+ if(window.supabase?.createClient)return Promise.resolve();
+ return new Promise((resolve,reject)=>{
+  const el=document.createElement('script');
+  el.src=CONFIG.supabase.sdk;el.integrity=CONFIG.supabase.integrity;
+  el.crossOrigin='anonymous';el.referrerPolicy='no-referrer';el.async=true;
+  el.onload=()=>window.supabase?.createClient?resolve():reject(Error('同步组件不可用。'));
+  el.onerror=()=>{el.remove();reject(Error('未能加载云同步组件，联网后可重试。本机记录仍可使用。'))};
+  document.head.append(el);
+ });
+}
+// 单账号一次只运行一个请求。网络失败不撤销本地写入，重连后重新比较两端数据。
+function createCloud(cfg,store,events){
+ const opt=cfg.supabase;
+ let project=loadProject(),client=null,identity=null,initTask=null,epoch=0;
+ let state={text:project?'正在检查登录状态':'未配置 · 仅保存在本机',kind:'',last:0};
+ let timer,task=null,rerun=false,checked=false,known=new Map(),pending=false;
+ const keyFor=user=>cfg.key+'.account.'+project.ref+'.'+user.id;
+ function status(text,kind=''){
+  state={...state,text,kind};events.status();
+ }
+ function canSync(){return !!(identity&&client&&store.ready&&keyFor(identity)===store.key)}
+ function schedule(delay=opt.delayMs){
+  clearTimeout(timer);
+  if(!canSync())return;
+  if(!navigator.onLine){status('当前离线，联网后自动同步。','offline');return}
+  timer=setTimeout(()=>sync(),delay);
+ }
+ store.onWrite(()=>{
+  if(store.key===cfg.key)return;
+  pending=true;status('已保存到本机，等待同步。','pending');schedule();
+ });
+ function setIdentity(user){
+  if(user?.id===identity?.id&&(user||store.key===cfg.key))return;
+  const next=user?keyFor(user):cfg.key;
+  epoch++;clearTimeout(timer);known.clear();checked=false;pending=false;rerun=false;state.last=0;
+  const changed=store.key!==next;
+  store.useAccount(next);identity=user||null;
+  if(changed)events.account(identity);
+  status(identity?'已登录，正在核对云端数据。':'未登录 · 本机记录可正常使用');
+  if(identity)schedule(0);
+ }
+ async function init(){
+  if(!project||!store.ready){
+   if(project&&!store.demo)status('无法读取持久化存储，云同步已暂停。','error');
+   return;
+  }
+  if(initTask)return initTask;
+  const start=async()=>{
+   try{
+    await loadSDK();
+    const {url,anonKey,ref}=project;
+    const api=window.supabase.createClient(url,anonKey,{auth:{
+     flowType:'pkce',storageKey:cfg.key+'.auth.'+ref,persistSession:true,autoRefreshToken:true,detectSessionInUrl:true
+    }});
+    client=api;
+    const response=await api.auth.getSession();
+    if(response.error)throw Error('无法读取登录状态，请重新登录。');
+    setIdentity(response.data.session?.user);
+    if(!identity)status('未登录 · 本机记录可正常使用');
+    api.auth.onAuthStateChange((event,session)=>{
+     if(event==='INITIAL_SESSION')return;
+     // 回调中不等待其他 Auth 方法，避免锁住会话。
+     setTimeout(()=>{
+      if(client!==api)return;
+      try{
+       if(event==='SIGNED_OUT')setIdentity(null);
+       else if(session?.user)setIdentity(session.user);
+      }catch{status('账号切换失败，请先导出本机记录。','error')}
+     },0);
+    });
+   }catch(e){
+    initTask=null;client=null;
+    status(e.message?.includes('同步组件')?e.message:'云服务初始化失败，本机记录仍保留，请检查配置或网络。','error');
+   }
+  };
+  initTask=start();return initTask;
+ }
+ async function rpc(name,body={}){
+  const call=client.rpc(name,body);
+  const ctrl=new AbortController(),cancel=setTimeout(()=>ctrl.abort(),opt.timeoutMs);
+  try{
+   const {data,error}=await call.abortSignal(ctrl.signal);
+   if(error){
+    const label=['PGRST202','42883','42P01'].includes(error.code)?'请在目标项目运行完整建表 SQL，并检查 Data API。':
+     error.code==='42501'?'账号或权限校验失败，请检查 RLS 与授权。':
+     error.code==='PGRST301'?'登录已过期，请重新登录。':'请检查网络、项目地址、公开密钥及建表脚本。';
+    throw Error(label);
+   }
+   return data;
+  }finally{clearTimeout(cancel)}
+ }
+ async function inspect(owner){
+  const p=await rpc('shot_tracker_status');
+  if(p?.version!==cfg.schema||p.protected!==true)throw Error('结构版本或访问权限校验未通过，已暂停同步。');
+  if(!owner)return;
+  const auth=await client.auth.getUser();
+  if(auth.error||auth.data.user?.id!==owner)throw Error('无法验证当前登录，请重新登录。');
+  const ok=await rpc('shot_tracker_check',{p_owner:owner});
+  if(ok!==true)throw Error('两表读写检查未通过。');
+ }
+ function revision(r){return Date.parse(r.updatedAt)+'/'+(r.deletedAt?1:0)}
+ async function round(force){
+  if(!canSync())return false;
+  const token=epoch,id=identity.id,key=store.key;
+  const still=()=>token===epoch&&key===store.key&&canSync();
+  try{
+   if(!navigator.onLine){status('当前离线，联网后自动同步。','offline');return false}
+   if(!checked||force){
+    checked=false;status('正在检查账号、行级安全及两表读写…');
+    await inspect(id);if(!still())return false;checked=true;
+   }
+   const local=store.snapshot(),changed=r=>known.get(r.id)!==revision(r);
+   const body={p_owner:id,p_sessions:local.sessions.filter(changed),p_shots:local.shots.filter(changed)};
+   status('正在同步训练记录…');
+   const result=await rpc('shot_tracker_sync',body);
+   if(!still())return false;
+   if(result?.owner!==id)throw Error('云端账号不匹配，同步已停止。');
+   const applied=store.receive(result,key);
+   known=new Map([...result.sessions,...result.shots].map(r=>[r.id,revision(r)]));
+   pending=applied.pending;
+   if(applied.changed)events.refresh();
+   if(pending){rerun=true;status('本机有新改动，正在继续同步。','pending')}
+   else{
+    state.last=Date.now();
+    status('已同步 · '+when(state.last,true)+'\n账号、两表读写和权限检查通过。','good');
+   }
+   return !pending;
+  }catch(e){
+   if(token===epoch){
+    checked=false;
+    const why=/^[\u4e00-\u9fa5]/.test(e.message)?e.message:'请检查网络和登录状态。';
+    status('同步未完成，本机数据已保留。\n'+why,'error');
+   }
+   return false;
+  }
+ }
+ async function sync(force=false){
+  if(task){rerun=true;return task}
+  clearTimeout(timer);
+  task=round(force);
+  try{return await task}finally{
+   task=null;
+   if(rerun){rerun=false;schedule(1200)}
+  }
+ }
+ async function diagnose(){
+  if(!store.ready)return status('请先确认浏览器允许本地存储。','error');
+  if(!navigator.onLine)return status('请联网后再检查。','offline');
+  await init();if(!client)return;
+  if(identity)return sync(true);
+  status('正在检查项目、邮箱登录和表权限…');
+  try{
+   const ctrl=new AbortController(),timeout=setTimeout(()=>ctrl.abort(),opt.timeoutMs);
+   try{
+    const r=await fetch(project.url+'/auth/v1/settings',{headers:{apikey:project.anonKey},referrerPolicy:'no-referrer',signal:ctrl.signal});
+    if(!r.ok)throw Error('项目地址或公开密钥无效。');
+    const settings=await r.json();
+    if(!settings.external?.email)throw Error('请先在控制台开启邮箱登录。');
+   }finally{clearTimeout(timeout)}
+   await inspect(null);
+   status('项目、邮箱登录和表权限已检查。请登录后完成账号读写验证。','ready');
+   return true;
+  }catch(e){status(e.message?.match(/^[\u4e00-\u9fa5]/)?e.message:'项目连接失败，请检查网络或配置。','error');return false}
+ }
+ async function signIn(email){
+  if(location.protocol!=='https:'&&!['localhost','127.0.0.1'].includes(location.hostname))
+   return status('请用 HTTPS 打开已部署的网页，再发送登录邮件。','error');
+  if(!await diagnose())return;
+  if(identity)return;
+  try{
+   const redirect=location.origin+location.pathname;
+   const result=await client.auth.signInWithOtp({email,options:{emailRedirectTo:redirect}});
+   if(result.error){
+    status(result.error.status===429?'发送太频繁，请稍后再试。':'登录邮件发送失败，请检查邮箱、注册设置和邮件服务。','error');return;
+   }
+   status('已请求登录邮件。请在这台设备的同一个浏览器中打开邮件链接。','ready');
+  }catch{status('发送失败，请检查网络。','error')}
+ }
+ async function logout(){
+  try{
+   if(!client)return;
+   const res=await client.auth.signOut({scope:'local'});
+   if(res.error)throw res.error;
+   setIdentity(null);
+  }catch{status('退出未完成，请检查网络后重试。','error')}
+ }
+ function reconnect(){
+  if(!project||!navigator.onLine||store.demo)return;
+  if(!client)init();else if(identity)schedule(250);
+ }
+ return {init,diagnose,signIn,logout,schedule,sync,reconnect,
+  get project(){return project},get user(){return identity},get state(){return state},get pending(){return pending}};
+}
+
+const cloud=createCloud(CONFIG,store,{
+ status:syncNotice,
+ account(user){
+  resetView();closeDialog();go('train');
+  if(user){notify('已切换到账号资料库。');cloudDialog()}
+  else notify('已切回未登录的本机资料库。');
+ },
+ refresh(){
+  if($('merge')){closeDialog();notify('云端记录已更新，请重新预览。')}
+  if(!store.demo)render();
+ }
+});
+function syncNotice(){
+ const state=cloud.state;
+ const hasWarning=cloud.project&&!store.demo&&(state.kind==='error'||state.kind==='offline'&&store.key!==CONFIG.key);
+ $('syncNotice').hidden=!hasWarning;
+ $('syncNote').textContent=state.kind==='offline'?'本机可用，联网后自动同步':'云端未就绪，本机数据已保留';
+ if($('syncLabel'))$('syncLabel').textContent=state.text.split('\n')[0];
+ if($('cloudFeedback')){
+  $('cloudFeedback').className='note '+state.kind;
+  $('cloudFeedback').textContent=state.text;
+ }
+}
+function cloudDialog(){
+ if(store.demo)return;
+ const p=cloud.project,u=cloud.user;
+ let guest=false;
+ try{guest=!!u&&store.guestData().sessions.some(s=>!s.deletedAt)}catch{}
+ dialog('云同步','<div id="cloudForm" class="stack"><p class="note" role="status" id="cloudFeedback"></p>'+
+ (u?'<div class="setting"><b id="who"></b><button class="btn primary" id="syncNow">立即同步</button><button class="btn outline" id="checkCloud">检查连接</button>'+
+ (guest?'<button class="btn" id="mergeGuest">合并未登录时的本机记录</button>':'')+
+ '<p class="note">此账号单独保存。登录后先写本机，联网自动同步。退出后切回未登录时的资料库，账号缓存仍留在这台设备。</p><button class="textbtn danger" id="signOut">退出登录</button></div>':
+ (p?'<div class="setting"><label for="email">邮箱魔法链接登录</label><input type="email" id="email" inputmode="email" placeholder="name@example.com" autocomplete="email" required><button class="btn primary" id="sendLink">发送登录链接</button><button class="btn outline" id="checkCloud">检查连接</button><p class="note">在当前浏览器中打开邮件链接。首次登录后，可预览并合并未登录时的记录。</p></div>':'')+
+ '<details '+(!p?'open':'')+'><summary>Supabase 项目配置</summary><div class="setting"><label for="projectUrl">项目地址</label><input type="url" id="projectUrl" autocomplete="off" spellcheck="false" placeholder="https://项目编号.supabase.co"><label for="projectKey">公开密钥</label><input id="projectKey" autocomplete="off" spellcheck="false" placeholder="Publishable Key 或 anon key"><p class="note">只连接自己的项目。请先运行建表脚本。此配置只保存在当前浏览器，切勿输入 secret 或 service_role。</p><button class="btn outline" id="saveProject">保存配置并检查</button></div></details>')+
+ '<button class="textbtn" id="settingsBack">返回设置</button></div>');
+ syncNotice();$('settingsBack').onclick=settings;
+ const bind=(id,fn)=>{const b=$(id);if(b)b.onclick=async()=>{
+  b.disabled=true;try{await fn()}catch(e){notify(e.message||'操作未完成。')}finally{b.disabled=false}
+ }};
+ if(u){
+  $('who').textContent=u.email||'已登录';
+  bind('syncNow',()=>cloud.sync());
+  bind('mergeGuest',()=>previewImport(store.guestData(),true));
+  bind('signOut',()=>confirmAction('退出此设备的登录？',cloud.pending?'有改动尚未同步。未同步的记录保留在此账号的本机缓存中。':'返回本机资料库，账号记录保留在当前浏览器。','退出登录',()=>cloud.logout()));
+ }else{
+  $('projectUrl').value=p?.url||'';$('projectKey').value=p?.anonKey||'';
+  bind('saveProject',()=>{
+   if(rec.stream||rec.opening||rec.clips.length)throw Error('页面将刷新，请先关闭摄像头并保存、移除临时录像。');
+   const value=publicProject($('projectUrl').value,$('projectKey').value);
+   localStorage.setItem(CONFIG.key+'.project',JSON.stringify(value));
+   sessionStorage.setItem(CONFIG.key+'.check','1');location.reload();
+  });
+  bind('sendLink',()=>{const input=$('email');if(input.reportValidity())return cloud.signIn(input.value.trim())});
+ }
+ bind('checkCloud',()=>cloud.diagnose());
+}
+function accountChanged(){
+ if(rec.stream||rec.clips.length){notify('其他标签页切换了账号，请保存录像后刷新。');return}
+ location.reload();
+}
+async function startCloud(){
+ const returned=/[?&#](code|error|error_description)=/.test(location.href);
+ if(returned&&location.protocol==='https:')document.querySelector('meta[name="theme-color"]').after(Object.assign(document.createElement('meta'),{name:'referrer',content:'no-referrer'}));
+ if(cloud.project)await cloud.init();
+ let check=false;try{check=sessionStorage.getItem(CONFIG.key+'.check')==='1';sessionStorage.removeItem(CONFIG.key+'.check')}catch{}
+ if(check||returned){
+  if(returned&&location.protocol==='https:')history.replaceState(null,'',location.pathname);
+  cloudDialog();
+  if(check)cloud.diagnose();
+  else if(!cloud.user)notify('登录链接未生效，请在发起登录的浏览器中重新申请。');
+ }
+}
+window.addEventListener('online',cloud.reconnect);
+window.addEventListener('offline',()=>cloud.schedule());
+window.addEventListener('pageshow',e=>{if(e.persisted)cloud.reconnect()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){backupNotice();cloud.reconnect()}});
+setInterval(()=>{if(!document.hidden)cloud.reconnect()},CONFIG.supabase.pollMs);
 /* 摄像头模块。每一段单独封装，录像二进制只在本页内存中保留。 */
 const rec={stream:null,opening:false,facing:'environment',active:false,recorder:null,part:0,since:0,timer:0,clips:[],upload:'',pending:0};
 const mediaOK=!!(window.isSecureContext&&navigator.mediaDevices?.getUserMedia&&window.MediaRecorder);
@@ -1264,6 +1808,7 @@ window.addEventListener('beforeunload',e=>{
 
 /* 全局事件与首次渲染。没有训练记录时不自动创建会话。 */
 function render(){
+ backupNotice();syncNotice();
  $('demoBar').hidden=!store.demo;
  $('warning').hidden=!store.warning;$('warning').textContent=store.warning;
  for(const [id] of nav)$(id).hidden=ui.page!==id;
@@ -1288,7 +1833,9 @@ document.addEventListener('click',e=>{
  if(b.hasAttribute('data-settings'))settings();
 });
 window.addEventListener('storage',e=>{
- if(e.key===CONFIG.key||e.key===null){store.refresh();if(!store.demo){closeDialog();render();notify('其他页面更新了记录')}}
+ if(e.key===CONFIG.key+'.active'||e.key===CONFIG.key+'.project'||e.key===null){accountChanged();return}
+ if(e.key===store.key+'.backup')backupNotice();
+ if(e.key===store.key){store.refresh();if(!store.demo){closeDialog();render();notify('其他页面更新了记录');cloud.schedule()}}
 });
 $('navigation').innerHTML=nav.map(([id,i,name])=>'<button data-go="'+id+'">'+icon(i)+name+'</button>').join('');
 document.querySelectorAll('[data-icon]').forEach(el=>el.insertAdjacentHTML('afterbegin',icon(el.dataset.icon)));
@@ -1299,6 +1846,7 @@ $('videoLimit').textContent='录像默认不上传。临时容量约 '+CONFIG.vi
 $('clips').innerHTML='<div id="noClips" class="empty">录制完成的片段会出现在这里</div>';
 if(!mediaOK)videoNote('本地文件或浏览器环境可能限制摄像头。请从 HTTPS 网站打开并允许摄像头访问。手动记录不受影响。');
 applyTheme();showClips();render();setInterval(tick,1000);
+startCloud();setInterval(backupNotice,60000);
 </script>
 </body>
 </html>
