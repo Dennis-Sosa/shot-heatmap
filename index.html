@@ -11,14 +11,17 @@
 'use strict';
 // 可调参数集中在这里。分区坐标均以面向篮筐的 600 × 400 半场为准，id 用作稳定的存储键。
 // 登录回跳数据只留在本页内存，加载外部脚本前清理地址栏。
-const loginReturn=(()=>{
+function takeLoginReturn(){
+ if(typeof location==='undefined')return {returned:false};
  const u=new URL(location.href),q=u.searchParams,h=new URLSearchParams(u.hash.slice(1));
  const code=q.get('code')||h.get('st_login')||'';
  const error=q.get('error_code')||h.get('error_code')||q.get('error')||h.get('error')||'';
- const returned=!!(code||error||h.get('access_token'));
+ const mail=q.get('token_hash')?u.href:'';
+ const returned=!!(code||mail||error||h.get('access_token')||h.get('refresh_token'));
  if(returned)try{history.replaceState(null,'',u.pathname)}catch{}
- return {returned,code,error};
-})();
+ return {returned,code,error,mail};
+}
+const loginReturn=takeLoginReturn();
 const CONFIG = {
   key:'shotTracker.v1', schema:1, chartUrl:'https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js',
   backupDays:7, maxTagLength:120,
@@ -29,7 +32,8 @@ const CONFIG = {
     anonKey:'sb_publishable_1IlGe2ay_UCRAMuyJbd6SQ_PTj7Bb5_',
     sdk:'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js',
     integrity:'sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7',
-    pollMs:60000, delayMs:900, timeoutMs:15000
+    pollMs:60000, delayMs:900, timeoutMs:15000,
+    minPassword:8,mailCooldown:60,accessRefreshMs:10*60*1000
   },
   zones:[
     {id:'lc',name:'左底角三分',label:'左底角',x:46,y:83,path:'M0 0H86V155H0Z'},
@@ -686,6 +690,63 @@ h2 .icon,.videoHead .icon{color:var(--orange)}
  .dialog.fast #entry .pin{font-size:13px}
 }
 
+/* 账号面板。保留系统密码自动填充与拇指操作空间。 */
+#account{padding:0 12px;background:#ffffff12;border:1px solid #ffffff30;color:#fff;font-size:14px;gap:6px;border-radius:12px;height:44px;margin-right:4px}
+#account .icon{height:18px;width:18px}
+#account.signed:before{content:"";width:7px;height:7px;background:#68deb3;border-radius:100%;box-shadow:0 0 0 3px #68deb326}
+#account.signed .icon{display:none}
+#account.attention:before{background:#ffad61}
+#cloudForm{display:flex;flex-direction:column;gap:13px}
+#cloudForm .authIntro,#cloudForm .identityRow{display:flex;gap:13px;align-items:center;padding:15px;border-radius:14px;background:linear-gradient(115deg,#0d192b,#1c3857);color:white}
+#cloudForm .identityRow b{overflow-wrap:anywhere;display:block;font-size:17px}
+#cloudForm .authIntro .note,#cloudForm .identityRow .note{color:#c0cee3}
+.authMedal{border-radius:50%;width:44px;height:44px;display:grid;place-items:center;flex-shrink:0;background:#ff793b;color:#111b2a}
+.authMedal .icon{width:25px;height:25px}
+#authTabs button{font-size:15px;flex:1;min-height:44px}
+.authFields,.loginField{display:grid;gap:15px;min-width:0}
+.loginField{gap:7px}
+.loginField label{font-weight:650;font-size:14px}
+#cloudForm input{font-size:16px;width:100%;min-height:50px;box-sizing:border-box}
+#cloudForm .passwordBox{position:relative}
+#cloudForm .passwordBox input{padding-right:66px}
+.reveal{position:absolute;right:2px;top:2px;height:calc(100% - 4px);width:57px;color:var(--orange);font-size:14px}
+#cloudForm .primary{min-height:50px;font-size:16px}
+#cloudForm [aria-busy="true"]{opacity:.75}
+#cloudForm [aria-busy="true"]:before{content:"";display:block;width:13px;height:13px;border:2px solid currentColor;border-radius:50%;border-right-color:transparent;animation:authSpin .9s linear infinite}
+@keyframes authSpin{to{transform:rotate(1turn)}}
+#authMessage,#cloudForm .authHelp,#otherProject{padding:11px 14px;background:var(--soft);border-radius:12px}
+#authMessage.error,#otherProject{color:var(--warn)}
+#authMessage.good,.okText{color:var(--safe)}
+.authOptions{margin-top:-8px;margin-bottom:-8px}
+#cloudForm .textbtn.orange{color:var(--orange)}
+#cloudForm[data-screen="login"] .authHelp{margin-bottom:-6px}
+.authExtras{display:flex;gap:12px;justify-content:space-between;align-items:center;padding:4px 0 0;border-top:1px solid var(--line)}
+#cloudForm .projectConfig summary{font-size:13px;color:var(--sub);font-weight:500}
+#cloudForm .accountAction{border-top:1px solid var(--line);padding-top:14px;display:grid;gap:10px}
+#cloudForm .accountAction .note{margin-top:4px}
+.accountHealth{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.accountHealth>div{background:var(--soft);border-radius:12px;padding:11px 13px;display:grid;gap:3px;min-width:0}
+.accountHealth span{font-size:13px;color:var(--sub)}
+#cloudForm .textbtn{font-weight:600}
+#cloudForm .dataButtons .btn{white-space:normal}
+#cloudForm .btn:disabled{cursor:progress}
+#cloudForm .authFields input:focus{outline:2px solid var(--accent);outline-offset:1px}
+#cloudForm .authFields .btn.primary{margin-top:2px}
+#cloudForm .authFields>details summary{font-size:14px}
+@media(min-width:801px) and (max-width:1060px){
+ nav{gap:14px}nav button{font-size:14px}#account{padding:0 9px}#account .icon,.utilities .rule{display:none}
+ .brand{font-size:17px}.utilities{gap:0}
+}
+@media(max-width:800px){
+ #account{min-width:55px;margin-right:1px;padding:0 8px;font-size:13px;height:40px;min-height:40px}
+ #account:after{content:"";position:absolute;inset:-2px 0}#account{position:relative}
+ #cloudForm{gap:11px}#cloudForm .authFields{gap:13px}
+}
+@media(max-width:390px){
+ #account .icon{display:none}#account{min-width:44px;padding:0 7px}
+ .brand{font-size:17px;gap:5px}.logo{width:37px}.utilities .round{width:40px}
+}
+@media(max-width:345px){.logo{width:32px}.brand{font-size:16px}.utilities{margin-right:-7px}#account.signed:before{display:none}}
 </style>
 </head>
 <body>
@@ -696,7 +757,7 @@ h2 .icon,.videoHead .icon{color:var(--orange)}
    投篮热区追踪器
   </div>
   <nav aria-label="主导航" id="navigation"></nav>
-  <div class="utilities"><button class="round" id="mode" aria-label="切换深色模式"></button><i class="rule"></i><button class="round" id="settings" aria-label="设置" title="设置" data-icon="settings"></button></div>
+  <div class="utilities"><button id="account" data-icon="player" aria-label="登录或注册"><span id="accountText">登录</span></button><button class="round" id="mode" aria-label="切换深色模式"></button><i class="rule"></i><button class="round" id="settings" aria-label="设置" title="设置" data-icon="settings"></button></div>
  </div>
 </header>
 <main class="wrap">
@@ -704,7 +765,7 @@ h2 .icon,.videoHead .icon{color:var(--orange)}
  <div id="demoBar" class="busybar" hidden>示例模式 · 与个人记录分开保存<button class="textbtn" id="leaveDemo">返回个人数据</button></div>
  <div id="cameraBar" class="busybar" hidden><span id="cameraSummary"></span><button class="textbtn" data-go="video">查看录像</button></div>
  <div id="backupNotice" class="busybar" hidden><span id="daysWithoutBackup"></span><button id="backupNow" class="textbtn">导出数据</button></div>
- <div id="syncNotice" class="busybar" hidden><span id="syncNote"></span><button class="textbtn" data-settings>查看</button></div>
+ <div id="syncNotice" class="busybar" hidden><span id="syncNote"></span><button class="textbtn">查看</button></div>
  <section id="train" class="stack">
   <div class="banner">
    <svg class="art" viewBox="0 0 500 180" aria-hidden="true">
@@ -812,7 +873,7 @@ h2 .icon,.videoHead .icon{color:var(--orange)}
       <label><input type="radio" name="policy" value="auto"><span><b>每段录完立即上传</b><small>会使用流量和电量。请保持页面打开，失败会自动重试。</small></span></label>
      </fieldset>
      <p class="note" id="serverNote"></p>
-     <button class="btn full outline" id="checkUpload">检查上传服务</button>
+     <button class="btn full outline" id="loginForVideo" hidden>登录后上传</button><button class="btn full outline" id="checkUpload">检查上传服务</button>
      <div id="uploadResult" role="status" class="note"></div>
      <button class="textbtn full" id="probeR2" hidden>用无摄像头样片测试上传</button>
      <button class="btn full" id="uploadAll">上传全部</button>
@@ -903,7 +964,14 @@ function createStore(getStorage, cfg) {
  try{
   storage=getStorage();
   const saved=storage.getItem(cfg.key+'.active');
-  if(saved?.startsWith(cfg.key+'.account.')&&/^[a-z0-9.-]+$/i.test(saved))key=saved;
+  // 无有效本机会话时，单独残留的账号指针不能让旧资料出现在访客页面。
+  if(saved?.startsWith(cfg.key+'.account.')){
+   const [ref,uid]=saved.slice((cfg.key+'.account.').length).split('.');
+   try{
+    const info=JSON.parse(storage.getItem(cfg.key+'.auth.'+ref)||'null');
+    if(info?.user?.id===uid&&info?.refresh_token&&saved===cfg.key+'.account.'+ref+'.'+uid)key=saved;
+   }catch{}
+  }
   read();
   const stored=storage.getItem(cfg.key+'.theme');
   if(['dark','light','system'].includes(stored))preferences.theme=stored;
@@ -1188,6 +1256,7 @@ const store=createStore(()=>window.localStorage,CONFIG);
 /* 展示层。图标、球场和表情均由内联 SVG 绘制。 */
 const $=id=>document.getElementById(id);
 const icons={
+ player:'<circle cx="12" cy="8" r="4"/><path d="M4 21v-1.5a7 7 0 0 1 7-6h2a7 7 0 0 1 7 6V21Z"/>',
  target:'<circle cx="12" cy="12" r="8.8"/><circle cx="12" cy="12" r="3.8"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4"/>',
  chart:'<path d="M4 20V10h3v10zM10.5 20V4h3v16zM17 20v-7h3v7z"/>',
  history:'<path d="M3 11a9 9 0 1 1 2 7M3 4v7h6M12 7v5l3 2"/>',
@@ -1643,7 +1712,7 @@ function settings(){
  '<p class="note" id="lastBackup">'+(demo?'示例与个人数据隔离，退出后示例修改会丢弃。':(last?'上次导出 JSON 为 '+when(last,true)+'。':'本机尚未导出 JSON。')+'完整备份含删除标记，不含录像。')+'</p>'+
  '<div class="dataButtons"><button class="btn" id="backup">'+icon('download')+'导出数据</button><button class="btn" id="restore" '+(blocked||store.locked?'disabled':'')+'>导入数据</button></div>'+
  '<button class="btn outline full" id="csv" '+(store.locked?'disabled':'')+'>导出 CSV</button><p class="note">导入前可预览，只添加新记录。CSV 仅含有效的投篮组，适合在表格中查看。</p></div>'+
- (!demo?'<button id="syncLink"><span class="grow">云同步<span class="note" id="syncLabel"></span></span>'+icon('next')+'</button>':'')+
+ (!demo?'<button id="syncLink"><span class="grow">账号与云同步<span class="note" id="syncLabel"></span></span>'+icon('next')+'</button>':'')+
  '<div class="setting divider"><div class="dataButtons"><button class="btn" id="demo" '+(blocked?'disabled':'')+'>'+(demo?'返回个人数据':'载入示例数据')+'</button>'+
  '<button class="btn danger" id="eraseAll" '+(blocked?'disabled':'')+'>一键清空</button></div>'+(blocked?'<p class="note">关闭摄像头后可导入或切换数据。</p>':'')+'</div>'+
  '<details><summary>训练说明</summary><p class="note">面向篮筐选择区域。可先开始训练计时，或在保存首组时自动开始。暂停时也能补记。点「＋标签」给本组添加备注，可在编辑时修改。</p><p class="note">主观用力程度（RPE）从 2 到 10，对应轻松到力竭。可再次点选取消。</p></details></div>');
@@ -1652,7 +1721,7 @@ function settings(){
   store.setTheme(b.dataset.theme);applyTheme();
   $('themes').querySelectorAll('button').forEach(k=>mark(k,k===b));
  };
- if(!demo){$('syncLink').onclick=cloudDialog;syncNotice()}
+ if(!demo){$('syncLink').onclick=showAccount;syncNotice()}
  $('demo').onclick=()=>switchDemo(!demo);
  $('backup').onclick=()=>exportFile(false);
  $('csv').onclick=()=>exportFile(true);
@@ -1736,60 +1805,156 @@ function createCloud(cfg,store,events){
  const opt=cfg.supabase;
  let project=loadProject(),client=null,identity=null,initTask=null,epoch=0;
  let state={text:project?'正在检查登录状态':'未配置 · 仅保存在本机',kind:'',last:0};
- // 先读已有会话，再显式交换回跳码，避免 SDK 自动处理失败时只显示“未登录”。
+ // 同一个项目沿用既有会话键。密码只交给 Supabase，禁止记录凭据和回跳地址。
  const storageName=project?cfg.key+'.auth.'+project.ref:'';
- let handoff='',authProblem='',checkingUser=false;
  const validCode=value=>/^[a-zA-Z0-9._~-]{12,1024}$/.test(value||'');
+ let handoff='',authProblem='',checkingUser=false,recovery=false,reauth=false;
+ let access='unknown',accessTask=null,accessChecked=0;
+ const home=()=>location.origin+location.pathname.replace(/\/index\.html$/,'/');
+ const isWeb=()=>location.protocol==='https:'||['localhost','127.0.0.1'].includes(location.hostname);
+ const expiredLogin='这封邮件的验证已失效。链接可能已用过、被邮箱预先打开或已过期。请用密码登录，或只申请一封新邮件。';
+ const wrongBrowser='这个窗口缺少发起登录时的验证信息。请复制回跳地址，在原浏览器地址栏粘贴并打开，或直接用密码登录。';
+ const problem=(text)=>{authProblem=text;status(text,'error');return false};
+ function authError(err,method=''){
+  const code=err?.code||'';
+  if(err?.status===429||/rate_limit/.test(code))return '请求次数过多，请稍后再试。已设置密码可直接登录。';
+  if(err?.status>=500||err?.status===0||/Retryable|Network|Abort/.test(err?.name||''))return '暂时无法连接账号服务，请检查网络后再试。本机记录已保留。';
+  if(code==='invalid_credentials'||method==='login'&&err?.status===400&& !code)return '邮箱或密码不正确。以前只用邮件登录？请在已登录设备设置密码，或点「忘记密码」。';
+  if(code==='email_not_confirmed')return '邮箱尚未验证，请使用注册邮件或重新发送验证邮件。';
+  if(code==='email_address_not_authorized'||/email address not authorized/i.test(err?.message||''))return '邮件服务尚未向这个地址开放。已有密码的账号仍可登录。';
+  if(code==='email_address_invalid'||code==='validation_failed'&&method==='signup')return '邮箱或密码不符合要求，请核对后再试。';
+  if(code==='signup_disabled')return '当前项目暂未开放新注册。已有账号请直接登录。';
+  if(code==='user_already_exists'||code==='email_exists')return '请尝试使用原邮箱登录或找回密码。';
+  if(code==='same_password')return '请设置与原密码不同的新密码。';
+  if(code==='weak_password')return '密码未通过安全检查，请增加长度，组合字母、数字和符号。';
+  if(code==='reauthentication_needed'||code==='reauthentication_not_valid')return '需要重新验证身份，请获取新的安全验证码后再保存。';
+  if(/current_password/.test(code)||/current password/i.test(err?.message||''))return '请核对当前密码。忘记密码可使用登录页的「忘记密码」。';
+  if(code==='user_banned'||code==='session_not_found'||code==='refresh_token_not_found')return '会话已失效，请重新登录原账号。';
+  if(['bad_code_verifier','flow_state_not_found','flow_state_expired','pkce_code_verifier_not_found'].includes(code))return '回跳校验码与当前登录请求不匹配或已失效。请使用最新的邮件，或改用密码登录。';
+  if(code==='otp_expired'||code==='otp_disabled'||method==='verify'&&err?.status===403)return expiredLogin;
+  if(method==='exchange')return '回跳验证没有通过。请在发起请求的原浏览器使用最新邮件，或直接用密码登录。';
+  return ({login:'登录失败，请核对邮箱和密码。',password:'密码未保存，请重新验证账号后重试。',
+   verify:'校验未通过，请核对最新邮件中的链接或验证码。',signup:'注册没有完成，请检查邮箱、密码和邮件服务。'})[method]||'请求未完成，请检查网络或稍后重试。';
+ }
  function pendingHere(){
   try{return !!localStorage.getItem(storageName+'-code-verifier')}catch{return false}
  }
- function failedLogin(reason){
-  authProblem=reason;status(reason,'error');
- }
- const missingBrowser='这个窗口没有发起登录时的验证信息。点「复制回跳地址」，回到申请登录的 Safari 或 Chrome，在地址栏粘贴并打开。不要把地址发给他人。';
- const expiredLogin='链接已过期、已使用或与申请时的浏览器不匹配。请重新申请一次，只使用最新邮件。也可长按邮件按钮复制原链接，回这里粘贴。';
+ // 仅处理本站 PKCE 回跳码。不要将邮件中的任意重定向地址交给浏览器。
  async function redeem(api,code){
   handoff='';
-  if(!validCode(code)){failedLogin(expiredLogin);return null}
+  if(!validCode(code)){problem('回跳地址不完整，请使用密码或最新的登录邮件。');return null}
   if(!pendingHere()){
-   handoff=location.origin+location.pathname+'#st_login='+encodeURIComponent(code);
-   failedLogin(missingBrowser);return null;
+   handoff=home()+'#st_login='+encodeURIComponent(code);
+   problem(wrongBrowser);return null;
   }
   try{
    const res=await api.auth.exchangeCodeForSession(code);
-   if(res.error||!res.data.session){failedLogin(expiredLogin);return null}
-   authProblem='';handoff='';return res.data.session;
-  }catch{failedLogin('登录校验暂时未完成，请联网后重新申请，原有训练记录不受影响。');return null}
+   if(res.error||!res.data.session){problem(authError(res.error,'exchange'));return null}
+   recovery=res.data.redirectType==='recovery';authProblem='';handoff='';return res.data.session;
+  }catch{problem('登录验证中断，请检查网络后重试。');return null}
  }
- // 邮件客户端可能内置了一个独立浏览器。只允许本站回跳码或当前项目的原始免密链接。
- async function fromPaste(raw,email){
-  const text=raw.trim();if(!text)return notify('请粘贴登录邮件中的链接或验证码。');
-  if(!navigator.onLine)return status('请联网后重试。','offline');
-  await init();if(!client||identity)return;
-  if(/^\d{6,10}$/.test(text)){
-   if(!email||!email.includes('@'))return notify('请填写接收验证码的邮箱。');
-   const r=await client.auth.verifyOtp({email,type:'email',token:text});
-   if(r.error||!r.data.session)return failedLogin('验证码无效或已过期，请核对邮箱及最新邮件。');
-   authProblem='';handoff='';setIdentity(r.data.session.user);return;
+ function resolveMail(raw){
+  let text=String(raw||'').trim().replace(/[\u200b-\u200d\ufeff]/g,'').replace(/^<(.+)>$/,'$1').replace(/&amp;/gi,'&');
+  if(/^\d{6,10}$/.test(text))return {otp:text};
+  if(!text||text.length>8192)return {error:'请粘贴完整的邮件链接或验证码。'};
+  let u;
+  try{
+   u=new URL(text);
+   // 只拆出 Outlook 安全链接的原网址，仍须通过下方域名、路径和令牌校验。
+   if(u.protocol==='https:'&&u.hostname.endsWith('.safelinks.protection.outlook.com')&&u.searchParams.has('url'))
+    u=new URL(u.searchParams.get('url'));
+  }catch{return {error:'请复制邮件按钮的完整网址，不要粘贴邮件正文。'}}
+  if(u.username||u.password||u.protocol!=='https:')return {error:'请使用本项目的 HTTPS 登录链接。'};
+  const same=u.origin===location.origin&&u.pathname.replace(/\/index\.html$/,'/')===new URL(home()).pathname;
+  const original=u.origin===project.url&&u.pathname==='/auth/v1/verify';
+  if(!same&&!original)return {error:'链接不属于当前项目。请长按邮件里的按钮复制原始链接，或直接使用密码登录。'};
+  const q=u.searchParams,h=new URLSearchParams(u.hash.slice(1));
+  if(q.has('error')||h.has('error')||q.has('error_code')||h.has('error_code'))return {error:expiredLogin};
+  if(same&&(q.get('code')||h.get('st_login')))return {code:q.get('code')||h.get('st_login')};
+  const token=q.get('token_hash')||(original?q.get('token'):null),type=q.get('type');
+  if(!validCode(token)||!['magiclink','signup','email','recovery'].includes(type))
+   return {error:'未找到有效的邮件验证信息。已打开过的链接可能已被使用，请重新申请一次。'};
+  return {hash:token,type:type==='recovery'?'recovery':'email'};
+ }
+ async function requireAuth(){
+  if(!isWeb())return problem('请从已部署的 HTTPS 网址打开追踪器，再使用账号功能。');
+  if(!navigator.onLine)return problem('当前离线，请联网后再试。');
+  await init();
+  if(!client||!store.ready)return problem('登录组件尚未就绪，请检查网络和网站存储权限。');
+  return true;
+ }
+ function complete(session,reset=false){
+  if(!session?.user)return problem('未取得有效会话，请重试。');
+  recovery=reset;reauth=false;handoff='';authProblem='';
+  setIdentity(session.user);
+  return true;
+ }
+ async function fromPaste(raw,email,kind='email'){
+  if(!await requireAuth()||identity)return false;
+  const parsed=resolveMail(raw);
+  if(parsed.error)return problem(parsed.error);
+  if(parsed.code){
+   const session=await redeem(client,parsed.code);
+   return session?complete(session,recovery):false;
   }
-  let u;try{u=new URL(text)}catch{return failedLogin('请复制完整登录链接，不要粘贴邮件正文。')}
-  if(u.username||u.password||u.protocol!=='https:')return failedLogin('只接受当前项目的 HTTPS 登录链接。');
-  if(u.origin===location.origin&&u.pathname===location.pathname){
-   const code=u.searchParams.get('code')||new URLSearchParams(u.hash.slice(1)).get('st_login');
-   const session=await redeem(client,code);
-   if(session)setIdentity(session.user);
-   return;
+  if(parsed.otp&&(!email||!email.includes('@')))return problem('请填写接收验证码的邮箱。');
+  // 原邮件令牌由用户主动粘贴后直接向当前 Supabase 项目核验，免去浏览器二次跳转。
+  const args=parsed.otp?{email,token:parsed.otp,type:kind==='recovery'?'recovery':'email'}:
+   {token_hash:parsed.hash,type:parsed.type};
+  const r=await client.auth.verifyOtp(args);
+  if(r.error||!r.data?.session)return problem(authError(r.error,'verify'));
+  return complete(r.data.session,args.type==='recovery');
+ }
+ function waitMail(){
+  try{return Math.max(0,Math.ceil((Number(localStorage.getItem(storageName+'.mailUntil')||0)-Date.now())/1000))}catch{return 0}
+ }
+ function mailSent(){
+  try{localStorage.setItem(storageName+'.mailUntil',String(Date.now()+opt.mailCooldown*1000))}catch{}
+ }
+ async function authenticate(mode,email,password=''){
+  if(!await requireAuth()||identity)return false;
+  if(mode!=='login'&&waitMail()>0)return problem('请等 '+waitMail()+' 秒后再发邮件，或查看最新一封邮件。');
+  handoff='';authProblem='';
+  const redirectTo=home();
+  let r;
+  if(mode==='login')r=await client.auth.signInWithPassword({email,password});
+  else if(mode==='signup')r=await client.auth.signUp({email,password,options:{emailRedirectTo:redirectTo}});
+  else if(mode==='resend')r=await client.auth.resend({type:'signup',email,options:{emailRedirectTo:redirectTo}});
+  else if(mode==='recovery')r=await client.auth.resetPasswordForEmail(email,{redirectTo});
+  else if(mode==='mail')r=await client.auth.signInWithOtp({email,options:{emailRedirectTo:redirectTo,shouldCreateUser:false}});
+  else return false;
+  if(r.error)return problem(authError(r.error,mode));
+  if(r.data?.session)return complete(r.data.session);
+  if(mode==='login')return problem('登录没有完成，请重试。');
+  mailSent();
+  status(mode==='signup'||mode==='resend'?'已提交邮箱验证请求。已有账号请直接登录或找回密码。':
+   mode==='recovery'?'若该邮箱已注册，请查看最新的密码重置邮件。':'已请求登录邮件，请查看收件箱和垃圾邮件。','ready');
+  return true;
+ }
+ const signIn=email=>authenticate('mail',email);
+ // 只更新已验证的同一个 UID。不会创建新账号或保存明文密码。
+ async function changePassword(password,current='',nonce=''){
+  const uid=identity?.id;
+  if(!uid||!await requireAuth())return false;
+  const {data,error}=await client.auth.getUser();
+  if(error||data?.user?.id!==uid||identity?.id!==uid)return problem('账号状态已变化，请重新登录后修改。');
+  const args={password};
+  if(current)args.current_password=current;
+  if(nonce)args.nonce=nonce;
+  const r=await client.auth.updateUser(args);
+  if(r.error){
+   reauth=['reauthentication_needed','reauthentication_not_valid'].includes(r.error.code)||reauth;
+   return problem(authError(r.error,'password'));
   }
-  if(u.origin!==project.url||u.pathname!=='/auth/v1/verify')return failedLogin('这不是本项目的原始链接。请长按登录邮件里的按钮复制链接，或在当前浏览器打开邮件。');
-  const token=u.searchParams.get('token'),type=u.searchParams.get('type');
-  if(!['magiclink','signup','email'].includes(type)||!validCode(token))return failedLogin('链接不完整或不是登录邮件。');
-  if(!pendingHere())return failedLogin('请在申请邮件的浏览器粘贴链接，或在这里重新申请一封。');
-  if(recBusy()||rec.emergency.size)return notify('请结束录像并确认片段已保存，再继续登录。');
-  const verifier=new URL('/auth/v1/verify',project.url);
-  verifier.searchParams.set('token',token);
-  verifier.searchParams.set('type',type);
-  verifier.searchParams.set('redirect_to',location.origin+location.pathname);
-  location.assign(verifier.href);
+  if(r.data?.user?.id!==uid||identity?.id!==uid)return problem('请重新核对当前账号。');
+  recovery=false;reauth=false;authProblem='';return true;
+ }
+ async function sendSecurityCode(){
+  if(!identity||!await requireAuth())return false;
+  if(waitMail())return problem('请等 '+waitMail()+' 秒后重试。');
+  const r=await client.auth.reauthenticate();
+  if(r.error)return problem(authError(r.error));
+  mailSent();status('请填写邮箱收到的安全验证码。','ready');return true;
  }
  async function recheckIdentity(){
   if(!client||checkingUser||store.demo)return;
@@ -1797,7 +1962,7 @@ function createCloud(cfg,store,events){
   try{
    const {data,error}=await client.auth.getSession();
    if(!error&&data?.session?.user&&data.session.user.id!==identity?.id)setIdentity(data.session.user);
-   if(!error&&!data?.session&&identity&&!recBusy())setIdentity(null);
+   if(!error&&!data?.session&&identity)setIdentity(null);
   }catch{}finally{checkingUser=false}
  }
  let timer,task=null,rerun=false,checked=false,known=new Map(),pending=false;
@@ -1819,12 +1984,14 @@ function createCloud(cfg,store,events){
  function setIdentity(user){
   if(user?.id===identity?.id&&(user||store.key===cfg.key))return;
   const next=user?keyFor(user):cfg.key;
+  access='unknown';accessChecked=0;accessTask=null;
+  if(!user){reauth=false;recovery=false}
   epoch++;clearTimeout(timer);known.clear();checked=false;pending=false;rerun=false;state.last=0;
   const changed=store.key!==next;
   store.useAccount(next);identity=user||null;if(identity){authProblem='';handoff=''}
   if(changed)events.account(identity);
   status(identity?'已登录，正在核对云端数据。':'未登录 · 本机记录可正常使用');
-  if(identity)schedule(0);
+  if(identity){schedule(0);if(events.access)checkAccess()}
  }
  async function init(){
   if(!project||!store.ready){
@@ -1841,13 +2008,15 @@ function createCloud(cfg,store,events){
     }});
     client=api;
     const response=await api.auth.getSession();
-    if(response.error)throw Error('无法读取登录状态，请重新登录。');
+    if(response.error&&(response.error.status===0||response.error.status>=500||response.error.name==='AuthRetryableFetchError')){
+     client=null;initTask=null;status('会话暂时无法刷新，原有本机记录已保留。联网后自动重试。','offline');return;
+    }
     let session=response.data.session;
     if(loginReturn.returned){
      if(loginReturn.code){
-      if(pendingHere()||!session)session=await redeem(api,loginReturn.code)||session;
-      loginReturn.code='';
-     }else if(!session)failedLogin(expiredLogin);
+      const code=loginReturn.code;loginReturn.code='';
+      if(pendingHere()||!session)session=await redeem(api,code)||session;
+     }else if(!session&&!loginReturn.mail)problem(loginReturn.error==='otp_expired'?expiredLogin:'未取得有效的登录校验码，请改用密码登录或重新申请邮件。');
     }
     setIdentity(session?.user);
     if(!identity)status(authProblem||'未登录 · 本机记录可正常使用',authProblem?'error':'');
@@ -1858,7 +2027,7 @@ function createCloud(cfg,store,events){
       if(client!==api)return;
       try{
        if(event==='SIGNED_OUT')setIdentity(null);
-       else if(session?.user)setIdentity(session.user);
+       else if(session?.user){if(event==='PASSWORD_RECOVERY')recovery=true;setIdentity(session.user)}
       }catch{status('账号切换失败，请先导出本机记录。','error')}
      },0);
     });
@@ -1956,21 +2125,34 @@ function createCloud(cfg,store,events){
    return true;
   }catch(e){status(e.message?.match(/^[\u4e00-\u9fa5]/)?e.message:'项目连接失败，请检查网络或配置。','error');return false}
  }
- async function signIn(email){
-  if(location.protocol!=='https:'&&!['localhost','127.0.0.1'].includes(location.hostname))
-   return status('请用 HTTPS 打开已部署的网页，再发送登录邮件。','error');
-  if(!await diagnose())return;
-  if(identity)return;
-  try{
-   handoff='';authProblem='';
-   const redirect=location.origin+location.pathname;
-   const result=await client.auth.signInWithOtp({email,options:{emailRedirectTo:redirect}});
-   if(result.error){
-    status(result.error.status===429?'发送太频繁，请稍后再试。':'登录邮件发送失败，请检查邮箱、注册设置和邮件服务。','error');return;
-   }
-   status('已请求登录邮件。手机上建议长按邮件的登录按钮复制链接，回到这里粘贴；也可以在当前浏览器直接打开。只使用最近一次申请的邮件。','ready');
-   return true;
-  }catch{status('发送失败，请检查网络。','error')}
+ // 录像授权只由 Worker 对当前会话作出判断。离线或网络故障不会改变账号权限。
+ function checkAccess(force=false){
+  if(!identity||!cfg.video.uploadBase||project.url!==cfg.supabase.url||store.demo)return Promise.resolve(false);
+  if(accessTask)return accessTask;
+  if(!navigator.onLine)return Promise.resolve(false);
+  if(!force&&Date.now()-accessChecked<opt.accessRefreshMs)return Promise.resolve(access==='allowed');
+  const uid=identity.id,at=epoch;
+  const run=async()=>{
+   const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),opt.timeoutMs);
+   let value='unavailable';
+   try{
+    const token=await uploadToken(uid);
+    if(at!==epoch)return false;
+    const r=await fetch(cfg.video.uploadBase.replace(/\/$/,'')+'/api/storage-check',{
+     method:'POST',redirect:'error',credentials:'omit',referrerPolicy:'no-referrer',signal:controller.signal,
+     headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:'{}'});
+    if(r.status===403)value='denied';
+    else if(r.status===401)value='expired';
+    else if(r.ok&&(await r.json()).connected===true)value='allowed';
+   }catch{}finally{clearTimeout(timeout)}
+   if(at!==epoch||identity?.id!==uid)return false;
+   const previous=access;
+   access=value;accessChecked=Date.now();
+   if(previous!==value)events.access?.(value);
+   return value==='allowed';
+  };
+  accessTask=run().finally(()=>{if(at===epoch)accessTask=null});
+  return accessTask;
  }
  async function logout(){
   try{
@@ -1982,7 +2164,7 @@ function createCloud(cfg,store,events){
  }
  function reconnect(){
   if(!project||!navigator.onLine||store.demo)return;
-  if(!client)init();else{recheckIdentity();if(identity)schedule(250)}
+  if(!client)init();else{recheckIdentity();if(identity){schedule(250);if(events.access)checkAccess()}}
  }
  // 仅供受信任的上传服务校验身份，签名有效期由后台控制。
  async function uploadToken(uid){
@@ -1992,7 +2174,21 @@ function createCloud(cfg,store,events){
   if(error||data.session?.user.id!==uid)throw Error('请重新登录');
   return data.session.access_token;
  }
+ // 浏览器可能只改变 # 片段而没有重新加载页面。
+ async function handleReturn(info){
+  if(!info.returned||!await requireAuth()||identity)return;
+  if(info.code){
+   const session=await redeem(client,info.code);
+   if(session)complete(session,recovery);
+  }else problem(info.error==='otp_expired'?expiredLogin:'回跳没有携带有效的验证码，请改用密码登录。');
+ }
+ function clearAuthMessage(){
+  authProblem='';
+  if(!identity){handoff='';status('本机记录可正常使用。')}
+ }
  return {init,diagnose,signIn,logout,schedule,sync,reconnect,uploadToken,fromPaste,
+  authenticate,changePassword,sendSecurityCode,checkAccess,clearAuthMessage,waitMail,handleReturn,
+  get access(){return access},get recovery(){return recovery},get needsCode(){return reauth},
   get handoff(){return handoff},
   get project(){return project},get user(){return identity},get state(){return state},get pending(){return pending}};
 }
@@ -2004,47 +2200,199 @@ const cloud=createCloud(CONFIG,store,{
   if(user){notify('已切换到账号资料库。');cloudDialog()}
   else notify('已切回未登录的本机资料库。');
  },
+ access(){
+  syncNotice();uploadControls();renderClips();
+  if(cloud.access==='allowed')pump();
+ },
  refresh(){
   if($('merge')){closeDialog();notify('云端记录已更新，请重新预览。')}
   if(!store.demo)render();
  }
 });
 function syncNotice(){
- const state=cloud.state;
+ const state=cloud.state,u=cloud.user,button=$('account');
+ button.hidden=store.demo;
+ button.classList.toggle('signed',!!u);
+ button.classList.toggle('attention',!!u&&['error','offline','pending'].includes(state.kind));
+ button.setAttribute('aria-label',u?'账号与云同步':'登录或注册');
+ $('accountText').textContent=u?'账号':'登录';
  if($('handoffBox'))$('handoffBox').hidden=!cloud.handoff;
  const hasWarning=cloud.project&&!store.demo&&(state.kind==='error'||state.kind==='offline'&&store.key!==CONFIG.key);
  $('syncNotice').hidden=!hasWarning;
- $('syncNote').textContent=cloud.handoff?'请回发起登录的浏览器完成验证':state.kind==='offline'?'本机可用，联网后自动同步':'云端未就绪，本机数据已保留';
- if($('syncLabel'))$('syncLabel').textContent=state.text.split('\n')[0];
+ $('syncNote').textContent=cloud.handoff?'请回原浏览器完成登录':state.kind==='offline'?'本机可用，联网后自动同步':u?'云端未就绪，本机数据已保留':'账号验证未完成，可继续本机训练';
+ if($('syncLabel'))$('syncLabel').textContent=u?state.text.split('\n')[0]:'登录、注册或找回密码';
  if($('cloudFeedback')){
+  const panel=$('cloudForm')?.dataset.screen;
+  if(panel==='password'&&state.kind!=='error'&&state.kind!=='ready')return;
+  const msg=panel==='profile'||['error','offline'].includes(state.kind)||state.kind==='ready'&&['verify','password'].includes(panel)?state.text:'';
+  $('cloudFeedback').hidden=!msg;
   $('cloudFeedback').className='note '+state.kind;
-  $('cloudFeedback').textContent=state.text;
+  $('cloudFeedback').textContent=msg;
+ }
+ if($('videoAccess')){
+  const access=cloud.project.url!==CONFIG.supabase.url?'custom':cloud.access;
+  $('videoAccess').textContent=({allowed:'已授权',denied:'此账号未获授权',expired:'需重新登录',unavailable:'暂时无法核验',custom:'仅限内置项目'})[access]||'正在核验';
+  $('videoAccess').className=access==='allowed'?'okText':'muted';
+  $('dataAccess').textContent=state.kind==='good'?'已同步':state.kind==='pending'?'待同步':state.kind==='error'?'需检查':state.kind==='offline'?'离线':'核对中';
+  $('dataAccess').className=state.kind==='good'?'okText':'muted';
  }
 }
-function cloudDialog(){
+function accountLocked(){
+ return recBusy()||!!rec.pending||!!rec.emergency.size;
+}
+function passwordField(id,label,existing=false,optional=false){
+ const min=existing?'':' minlength="'+CONFIG.supabase.minPassword+'"';
+ return '<div class="loginField"><label for="'+id+'">'+label+'</label><div class="passwordBox">'+
+ '<input id="'+id+'" name="'+id+'" type="password" autocomplete="'+(existing?'current-password':'new-password')+'" '+
+ (optional?'':'required')+min+' autocapitalize="none" spellcheck="false" placeholder="'+(existing?'请输入密码':'至少 '+CONFIG.supabase.minPassword+' 位')+'">'+
+ '<button type="button" class="reveal" data-reveal="'+id+'" aria-label="显示'+label+'" aria-pressed="false">显示</button></div></div>';
+}
+function accountHero(title,caption){
+ return '<div class="authIntro"><div class="authMedal">'+icon('player')+'</div><div><strong>'+title+'</strong><p class="note">'+caption+'</p></div></div>';
+}
+function existingProject(){
+ return '<details class="projectConfig" '+(!cloud.project?'open':'')+'><summary>'+(cloud.project?'高级设置 · 更换项目':'配置 Supabase 项目')+'</summary><div class="setting"><label for="projectUrl">项目地址</label><input type="url" id="projectUrl" autocomplete="off" spellcheck="false" placeholder="https://项目编号.supabase.co"><label for="projectKey">公开密钥</label><input id="projectKey" autocomplete="off" spellcheck="false" placeholder="Publishable Key 或 anon key"><p class="note">更换项目会切换账号系统，只影响当前浏览器。禁止输入私钥或 service_role。</p><button class="btn outline" id="saveProject">保存配置并检查</button><button class="btn outline" id="defaultProject">恢复内置项目</button></div></details>';
+}
+function showAccount(){
  if(store.demo)return;
- const p=cloud.project,u=cloud.user;
+ cloudDialog();
+}
+$('account').onclick=showAccount;
+$('syncNotice').querySelector('button').onclick=showAccount;
+// 所有入口共用一个账号面板，表单切换不保留密码或一次性令牌。
+function cloudDialog(screen,email='',kind='mail',notice=''){
+ if(store.demo)return;
+ const u=cloud.user,p=cloud.project;
+ if(typeof screen!=='string')screen='';
+ if(u)screen=screen==='password'||cloud.recovery&&screen!=='profile'?'password':'profile';
+ else if(!['login','signup','mail','verify','recovery'].includes(screen))screen=cloud.handoff?'verify':'login';
+ const title=({login:'账号登录',signup:'注册账号',mail:'邮件登录',verify:'验证邮箱',recovery:'找回密码',password:cloud.recovery?'重设密码':'设置或修改密码',profile:'账号与云同步'})[screen];
+ let body='',bottom='';
+ const primary=label=>'<button type="submit" class="btn primary full" id="submitAccount">'+label+'</button>';
+ const emailHTML='<div class="loginField"><label for="email">邮箱</label><input id="email" type="email" name="email" inputmode="email" placeholder="请输入邮箱地址" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="254" required></div>';
+ const jump=(to,caption,cls='textbtn orange')=>'<button type="button" class="'+cls+'" data-auth="'+to+'">'+caption+'</button>';
  let guest=false;
  try{guest=!!u&&store.guestData().sessions.some(s=>!s.deletedAt)}catch{}
- dialog('云同步','<div id="cloudForm" class="stack"><p class="note" role="status" id="cloudFeedback"></p>'+
- (u?'<div class="setting"><b id="who"></b><button class="btn primary" id="syncNow">立即同步</button><button class="btn outline" id="checkCloud">检查连接</button>'+
- (guest?'<button class="btn" id="mergeGuest">合并未登录时的本机记录</button>':'')+
- '<details><summary>配置录像上传 · 查看账号 ID</summary><div class="setting"><label for="myUploadId">账号 ID（UID）</label><input readonly id="myUploadId"><button class="btn outline" id="copyUploadId">复制账号 ID</button><p class="note">只在自己的电脑配置上传服务时使用。这里不需要填写任何 R2 密钥。</p></div></details>'+
- '<p class="note">此账号单独保存。登录后先写本机，联网自动同步。退出后切回未登录时的资料库，账号缓存仍留在这台设备。</p><button class="textbtn danger" id="signOut">退出登录</button></div>':
- (p?'<div class="setting">'+
- '<div class="setting" id="handoffBox" hidden><button class="btn primary" id="copyBack">复制回跳地址</button><input type="text" id="backAddress" aria-label="仅在发起登录的浏览器打开" readonly hidden></div>'+
- '<label for="email">邮箱登录</label><input type="email" id="email" inputmode="email" placeholder="name@example.com" autocomplete="email" autocapitalize="none" spellcheck="false" required>'+
- '<button class="btn primary" id="sendLink">发送登录链接</button>'+
- '<details id="pasteDetails"><summary>粘贴登录链接或验证码</summary><div class="setting"><p class="note">请在发起登录的浏览器操作。长按邮件里的登录按钮复制链接，或粘贴另一个窗口提供的回跳地址。若邮件中有数字验证码，也可以直接填写。</p>'+
- '<input id="pasteLogin" type="text" aria-label="登录链接或验证码" autocapitalize="none" spellcheck="false" autocomplete="one-time-code" placeholder="仅粘贴自己的链接或验证码"><button class="btn" id="usePaste">继续登录</button></div></details>'+
- '<button class="btn outline" id="checkCloud">检查连接</button><p class="note">登录信息只保存在当前浏览器。请勿向任何人转发登录邮件、回跳地址或验证码。</p></div>':'')+
- '<details '+(!p?'open':'')+'><summary>'+(p?'高级设置 · 更换项目':'Supabase 项目配置')+'</summary><div class="setting"><label for="projectUrl">项目地址</label><input type="url" id="projectUrl" autocomplete="off" spellcheck="false" placeholder="https://项目编号.supabase.co"><label for="projectKey">公开密钥</label><input id="projectKey" autocomplete="off" spellcheck="false" placeholder="Publishable Key 或 anon key"><p class="note">已内置投篮追踪器的项目，正常登录无需修改。手动更换仅影响当前浏览器。切勿输入 secret 或 service_role。</p><button class="btn outline" id="saveProject">保存配置并检查</button></div></details>')+
- '<button class="textbtn" id="settingsBack">返回设置</button></div>');
- syncNotice();$('settingsBack').onclick=settings;
- const bind=(id,fn)=>{const b=$(id);if(b)b.onclick=async()=>{
-  b.disabled=true;try{await fn()}catch(e){notify(e.message||'操作未完成。')}finally{b.disabled=false}
- }};
- if(u){
+ if(screen==='profile'){
+  body='<div class="identityRow"><div class="authMedal">'+icon('player')+'</div><div class="grow"><span class="note">已登录</span><b id="who"></b></div></div>'+
+   '<div class="accountHealth"><div><span>训练数据</span><b id="dataAccess"></b></div><div><span>录像上传</span><b id="videoAccess"></b></div></div>'+
+   '<div class="dataButtons"><button class="btn primary" id="syncNow">立即同步</button><button class="btn outline" id="checkCloud">检查连接</button></div>'+
+   (guest?'<button class="btn outline full" id="mergeGuest">合并未登录时的本机记录</button>':'')+
+   '<div class="accountAction"><div><strong>密码登录</strong><p class="note">以前用邮件登录？在这里设置密码，手机就能直接登录原账号。</p></div>'+
+   jump('password','设置或修改密码','btn full')+'</div>'+
+   '<details><summary>配置录像上传 · 查看账号 ID</summary><div class="setting"><label for="myUploadId">账号 ID（UID）</label><input readonly id="myUploadId"><button class="btn outline" id="copyUploadId">复制账号 ID</button><p class="note">训练记录与上传权限绑定此账号。切勿在这里填写私钥。</p></div></details>'+
+   '<button class="textbtn danger" id="signOut">退出此设备的登录</button>';
+ }else if(screen==='password'){
+  body='<p id="passwordOwner" class="note"></p><form id="loginForm" class="authFields">'+
+   '<input type="email" name="email" id="ownerEmail" autocomplete="username" readonly hidden>'+
+   passwordField('newPass','新密码')+passwordField('confirmPass','确认新密码')+
+   (!cloud.recovery?'<details id="currentDetails"><summary>需要验证原密码时填写</summary>'+passwordField('oldPass','当前密码',true,true)+'</details>':'')+
+   '<div class="setting" id="securityStep" '+(cloud.needsCode?'':'hidden')+'><button type="button" class="btn" id="securityCode">获取安全验证码</button><input type="text" inputmode="numeric" autocomplete="one-time-code" id="securityNonce" placeholder="输入安全验证码" aria-label="安全验证码"></div>'+
+   primary('保存新密码')+'</form><p class="note">密码将由账号服务保存。更新密码后，其他设备可能需要用新密码重新登录。</p>'+jump('profile','返回账号');
+ }else if(p){
+  const tabs=screen==='login'||screen==='signup';
+  if(tabs)body='<div id="authTabs" class="segmented">'+jump('login','登录',screen==='login'?'active':'')+jump('signup','注册',screen==='signup'?'active':'')+'</div>';
+  if(p.url!==CONFIG.supabase.url)body+='<p class="note error" id="otherProject"></p>';
+  if(screen==='verify'){
+   body+='<div class="setting" id="handoffBox" hidden><button class="btn primary" id="copyBack">复制回跳地址</button><input type="text" id="backAddress" aria-label="仅在发起登录的浏览器打开" readonly hidden></div>'+
+    '<p class="note">长按最新邮件里的按钮复制链接，回到这里粘贴。请勿先点开或转发。若邮件中有数字验证码，也可以直接填写。</p>'+
+    '<form class="authFields" id="loginForm">'+emailHTML.replace('required','').replace('>邮箱<','>接收验证码的邮箱<')+
+    '<div class="loginField"><label for="pasteLogin">邮件链接或验证码</label><input id="pasteLogin" name="verification" type="text" autocapitalize="none" spellcheck="false" autocomplete="one-time-code" required maxlength="8192" placeholder="粘贴完整链接或填写验证码"></div>'+
+    primary('继续验证')+'</form><div class="between">'+jump('resend','重新发送')+jump('login','用密码登录')+'</div>';
+  }else{
+   if(screen==='recovery')body+=accountHero('使用原账号','填写原来的邮箱。通过邮件验证后，就能为同一账号设置新密码。');
+   if(screen==='mail')body+=accountHero('一次性邮件登录','只适用于已有账号。请只使用自己收到的最新邮件。');
+   body+='<form class="authFields" id="loginForm">'+emailHTML;
+   if(screen==='login')body+=passwordField('password','密码',true);
+   if(screen==='signup')body+=passwordField('newPass','设置密码')+passwordField('confirmPass','确认密码')+'<p class="note">新账号需要验证邮箱。已有训练数据请用原邮箱登录，避免创建另一份资料库。</p>';
+   body+=primary(({login:'登录',signup:'注册并验证邮箱',recovery:'发送密码重置邮件',mail:'发送登录邮件'})[screen])+'</form>';
+   if(screen==='login')body+='<div class="between authOptions">'+jump('recovery','忘记密码')+jump('mail','用邮件登录')+'</div>'+
+    '<p class="note authHelp">首次设置密码可在已登录设备点「账号 → 设置或修改密码」，也可选择「忘记密码」。请只在个人设备上保持登录。</p>';
+   if(!tabs)body+='<div class="between">'+jump('verify','已有链接或验证码')+jump('login','用密码登录')+'</div>';
+   if(screen==='signup')body+='<div class="between">'+jump('verify','验证已有邮件')+jump('resend','重发验证邮件')+'</div>';
+  }
+  if(screen==='login')body+='<button type="button" class="textbtn" data-auth="verify">粘贴已有链接或验证码</button>';
+ }
+ if(!u&&(!p||screen==='login'))bottom='<div class="authExtras"><button class="textbtn" id="checkCloud">检查连接</button><button class="textbtn" data-close>继续本机训练</button></div>'+existingProject();
+ const feedback='<p class="note" role="status" aria-live="polite" id="cloudFeedback" hidden></p>';
+ dialog(title,'<div id="cloudForm" data-screen="'+screen+'">'+feedback+'<p class="note" id="authMessage" role="status" hidden></p>'+body+bottom+'</div>');
+ const form=$('cloudForm'),login=$('loginForm');
+ const message=(text,bad=true)=>{
+  if(!form.isConnected)return;
+  $('authMessage').textContent=text;$('authMessage').className='note '+(bad?'error':'good');$('authMessage').hidden=!text;
+  if(text)$('dialog').scrollTop=0;
+ };
+ if(notice)message(notice,false);
+ if($('otherProject'))$('otherProject').textContent='正在使用自定义项目 '+p.ref+'。请先确认这是你信任的项目。';
+ if($('email'))$('email').value=email;
+ if($('ownerEmail')){
+  $('ownerEmail').value=u.email||'';
+  $('passwordOwner').textContent='当前账号 · '+(u.email||'已验证')+'。修改密码会保留训练记录和原有权限。';
+ }
+ syncNotice();
+ let working=false;
+ const run=async(fn,button)=>{
+  if(working||!form.isConnected)return;
+  working=true;
+  if(button){button.disabled=true;button.setAttribute('aria-busy','true')}
+  try{
+   message('');
+   const ok=await fn();
+   if(ok===false&&form.isConnected)$('dialog').scrollTop=0;
+  }catch{message('暂时无法完成操作，请检查网络和账号状态后重试。')}
+  finally{working=false;if(button){button.disabled=false;button.removeAttribute('aria-busy')}}
+ };
+ const bind=(id,fn)=>{const b=$(id);if(b)b.onclick=()=>run(fn,b)};
+ const getEmail=()=>($('email')?.value||'').trim();
+ const blocked=()=>{if(!accountLocked())return false;message('请先结束录制、确认片段已保存，并等待上传完成，再切换账号。');return true};
+ async function submit(mode){
+  if(!u&&blocked())return;
+  const addr=getEmail(),pwd=$('newPass')?.value||'',verify=$('confirmPass')?.value;
+  if(mode!=='resend'&&verify!==undefined&&pwd!==verify)return message('两次密码不一致，请重新核对。');
+  if(mode!=='resend'&&verify!==undefined&&pwd.length<CONFIG.supabase.minPassword)return message('密码至少需要 '+CONFIG.supabase.minPassword+' 位。');
+  if(mode==='password'){
+   if(u.id!==cloud.user?.id)return message('账号已切换，请重新打开账号页面。');
+   if(accountLocked())return message('请先结束录像或上传，再修改密码。');
+   const ok=await cloud.changePassword(pwd,$('oldPass')?.value||'',$('securityNonce').value.trim());
+   if(ok){cloudDialog('profile','','mail','密码已保存。其他设备可用此邮箱和新密码登录。');return}
+   if(form.isConnected){
+    $('securityStep').hidden=!cloud.needsCode;
+    if($('currentDetails')&&cloud.state.text.includes('当前密码'))$('currentDetails').open=true;
+   }
+   return false;
+  }
+  if(mode==='verify'){
+   const text=$('pasteLogin').value;
+   $('pasteLogin').value='';
+   const ok=await cloud.fromPaste(text,addr,kind);
+   if(ok&&form.isConnected)cloudDialog();
+   return ok;
+  }
+  if(!addr||!$('email').checkValidity())return message('请填写有效的邮箱地址。');
+  const ok=await cloud.authenticate(mode,addr,mode==='login'?$('password').value:pwd);
+  if(!ok)return false;
+  if(!cloud.user)cloudDialog('verify',addr,mode);
+  else if(form.isConnected)cloudDialog();
+  return true;
+ }
+ if(login)login.onsubmit=e=>{e.preventDefault();run(()=>submit(screen),$('submitAccount'))};
+ form.addEventListener('click',ev=>{
+  const b=ev.target.closest('button');
+  if(!b||working)return;
+  if(b.dataset.reveal){
+   const input=$(b.dataset.reveal),show=input.type==='password';
+   input.type=show?'text':'password';b.textContent=show?'隐藏':'显示';b.setAttribute('aria-pressed',String(show));
+   b.setAttribute('aria-label',(show?'隐藏':'显示')+form.querySelector('label[for="'+input.id+'"]').textContent);
+  }
+  const to=b.dataset.auth;if(!to||to===screen)return;
+  if(to==='resend'){
+   const action=screen==='signup'||kind==='signup'||kind==='resend'?'resend':kind;
+   return run(()=>submit(action),b);
+  }
+  cloud.clearAuthMessage();
+  cloudDialog(to,getEmail(),to==='verify'?screen==='signup'?'signup':screen==='recovery'?'recovery':'mail':kind);
+ });
+ if(u&&screen==='profile'){
   $('who').textContent=u.email||'已登录';
   $('myUploadId').value=u.id;
   bind('copyUploadId',async()=>{
@@ -2053,40 +2401,60 @@ function cloudDialog(){
   });
   bind('syncNow',()=>cloud.sync());
   bind('mergeGuest',()=>previewImport(store.guestData(),true));
-  bind('signOut',()=>confirmAction('退出此设备的登录？',cloud.pending?'有改动尚未同步。未同步的记录保留在此账号的本机缓存中。':'返回本机资料库，账号记录保留在当前浏览器。','退出登录',()=>cloud.logout()));
- }else{
-  $('projectUrl').value=p?.url||'';$('projectKey').value=p?.anonKey||'';
-  bind('saveProject',()=>{
-   if(recBusy()||rec.emergency.size||rec.pending)throw Error('页面将刷新，请先关闭摄像头并保存、移除临时录像。');
-   const value=publicProject($('projectUrl').value,$('projectKey').value);
-   localStorage.setItem(CONFIG.key+'.project',JSON.stringify(value));
-   sessionStorage.setItem(CONFIG.key+'.check','1');location.reload();
+  bind('signOut',()=>{
+   if(blocked())return;
+   confirmAction('退出此设备的登录？',cloud.pending?'未同步的改动将留在原账号的本机缓存中。':'退出后切换到本机资料库，原账号的训练数据会保留。','退出登录',()=>cloud.logout());
   });
+  cloud.checkAccess();
+ }else if(!u){
+  if($('projectUrl')){
+   $('projectUrl').value=p?.url||'';$('projectKey').value=p?.anonKey||'';
+   const save=restore=>{
+    if(blocked())return;
+    try{
+     if(restore)localStorage.removeItem(CONFIG.key+'.project');
+     else localStorage.setItem(CONFIG.key+'.project',JSON.stringify(publicProject($('projectUrl').value,$('projectKey').value)));
+     sessionStorage.setItem(CONFIG.key+'.check','1');location.reload();
+    }catch(e){message(e.message?.startsWith('请')?e.message:'无法保存项目设置，请检查浏览器存储。')}
+   };
+   bind('saveProject',()=>save(false));bind('defaultProject',()=>save(true));
+  }
   bind('copyBack',async()=>{
    if(!cloud.handoff)return;
    try{await navigator.clipboard.writeText(cloud.handoff);notify('已复制，请在原浏览器的地址栏粘贴并打开。')}
    catch{const b=$('backAddress');b.value=cloud.handoff;b.hidden=false;b.select();notify('请长按上面的地址复制。')}
   });
-  bind('usePaste',async()=>{
-   const value=$('pasteLogin').value,email=$('email').value.trim();
-   $('pasteLogin').value='';
-   await cloud.fromPaste(value,email);
-   if($('pasteDetails')&&cloud.handoff)$('pasteDetails').open=false;
-  });
-  bind('sendLink',async()=>{const input=$('email');if(input.reportValidity()&&await cloud.signIn(input.value.trim())&&$('pasteDetails'))$('pasteDetails').open=true});
  }
- bind('checkCloud',()=>cloud.diagnose());
+ bind('securityCode',()=>cloud.sendSecurityCode());
+ bind('checkCloud',async()=>{await Promise.all([cloud.diagnose(),cloud.checkAccess(true)]);if(form.isConnected&&!cloud.user){$('cloudFeedback').textContent=cloud.state.text;$('cloudFeedback').hidden=false}});
 }
 function accountChanged(){
  if(recBusy()||rec.emergency.size||rec.pending){notify('其他标签页切换了账号，请保存录像后刷新。');return}
  location.reload();
 }
+function requestedAccount(){
+ const page=location.hash;
+ if(!['#account','#password','#login'].includes(page))return false;
+ try{history.replaceState(null,'',location.pathname+location.search)}catch{}
+ cloudDialog(cloud.user&&page==='#password'?'password':'');
+ return true;
+}
+window.addEventListener('hashchange',async()=>{
+ const info=takeLoginReturn();
+ if(!info.returned){requestedAccount();return}
+ if(store.demo||accountLocked())return notify('请先结束当前操作，再登录账号。');
+ try{await cloud.handleReturn(info)}catch{notify('暂时无法完成校验，请重试。')}
+ cloudDialog();
+});
 async function startCloud(){
  const returned=loginReturn.returned;
  if(cloud.project)await cloud.init();
  let check=false;try{check=sessionStorage.getItem(CONFIG.key+'.check')==='1';sessionStorage.removeItem(CONFIG.key+'.check')}catch{}
+ if(!check&&!returned&&requestedAccount())return;
  if(check||returned){
-  cloudDialog();
+  const mail=loginReturn.mail;loginReturn.mail='';
+  cloudDialog(mail&&!cloud.user?'verify':'');
+  if(mail&&$('pasteLogin'))$('pasteLogin').value=mail;
   if(check)cloud.diagnose();
   else if(!cloud.user&&cloud.handoff)notify('请复制回跳地址，回到原浏览器完成登录。');
  }
@@ -2464,7 +2832,7 @@ $('reloadClips').onclick=()=>{reloadLibrary();space()};
 
 // 仅向配置中指定的可信签名服务发送用户会话令牌。桶密钥始终留在服务器。
 const signAPI=vc.uploadBase?vc.uploadBase.replace(/\/$/,'')+'/api/upload-url':'';
-const canUpload=()=>!!(signAPI&&cloud.user&&!store.demo&&cloud.project?.url===CONFIG.supabase.url);
+const canUpload=()=>!!(signAPI&&cloud.user&&cloud.access!=='denied'&&!store.demo&&cloud.project?.url===CONFIG.supabase.url);
 let pumpTimer,worker=false,checkingStorage=false;
 const waitingClip=m=>!m.deletedAt&&!['sent','tested'].includes(m.state)&&!rec.emergency.has(m.id);
 function uploadResult(message,good=false){
@@ -2478,7 +2846,9 @@ function uploadControls(){
   r.parentElement.classList.toggle('chosen',r.checked);
  });
  $('serverNote').textContent=!signAPI?'尚未连接上传后台。录像会保存在本机，可先下载视频和清单。':
-  !ready?'请登录内置项目的账号后上传。':rec.auto?'新录制的每段都会排队。切回手动模式会暂停未开始的任务。':'请自行确认已连接 Wi-Fi。浏览器无法可靠识别当前网络。';
+  cloud.access==='denied'?'此账号没有私人录像上传权限，可继续本机录像。':!ready?'请登录内置项目的账号后上传。':rec.auto?'新录制的每段都会排队。切回手动模式会暂停未开始的任务。':'请自行确认已连接 Wi-Fi。浏览器无法可靠识别当前网络。';
+ $('loginForVideo').hidden=!!cloud.user||store.demo||!signAPI;
+ $('checkUpload').hidden=!cloud.user;
  $('checkUpload').disabled=!ready||checkingStorage||!!rec.pending;
  $('probeR2').disabled=!ready||checkingStorage||!!rec.pending||recBusy();
  if(!ready)$('probeR2').hidden=true;
@@ -2529,6 +2899,7 @@ async function uploadAPI(route,uid,body,signal){
 function uploadError(e){
  return e.name==='AbortError'?'连接超时，请保持前台并重试':/^[\u4e00-\u9fa5]/.test(e.message)?e.message:'请检查网络、后台地址和跨域配置';
 }
+$('loginForVideo').onclick=showAccount;
 $('checkUpload').onclick=async()=>{
  if(!canUpload()||checkingStorage)return;
  const uid=cloud.user.id,ctrl=new AbortController(),alarm=setTimeout(()=>ctrl.abort(),30000);
