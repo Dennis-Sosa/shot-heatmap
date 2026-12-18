@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#f5f5f6">
+<meta name="theme-color" content="#080f1b">
 <title>投篮热区追踪器</title>
 <script>
 'use strict';
@@ -45,7 +45,7 @@ const CONFIG = {
     {id:'rw',name:'右翼三分',label:'右翼三分',x:498,y:294,path:'M514 155H600V400H453L380 264Q475 230 514 155Z'}
   ],
   initialZone:'top', attempts:[5,10,15,20], initialAttempts:10, maxAttempts:999, keypadMax:20,
-  heat:[{from:0,color:'#69aafa',ink:'#104d96'}, {from:40,color:'#ffca51',ink:'#754100'}, {from:60,color:'#ff713d',ink:'#962c08'}],
+  heat:[{from:0,color:'#389cff',ink:'#104d96'}, {from:40,color:'#ffcd62',ink:'#754100'}, {from:60,color:'#ff6738',ink:'#962c08'}],
   minutes:[0,10,20,30,45], minShots:10,
   rpe:[{value:2,label:'轻松',color:'#74d7ab'},{value:4,label:'适中',color:'#afdb78'},{value:6,label:'有点累',color:'#ffcf51'},{value:8,label:'很累',color:'#ff9753'},{value:10,label:'力竭',color:'#ff705c'}],
   periods:[{key:'current',label:'本次'},{key:'7',label:'近7天'},{key:'30',label:'近30天'},{key:'all',label:'全部'}],
@@ -471,16 +471,228 @@ h1{font-size:21px}
  #clips .clip .btn{flex:1;padding:0 6px}
  .videoHead{margin-bottom:12px;font-size:16px}
 }
+/* 场边记分牌。浅色模式也保持深色球场，保证场线与命中率的对比度。 */
+:root{--bg:#edf0f4;--ink:#101925;--sub:#586577;--dim:#657387;--line:#dfe5ed;--soft:#f0f3f7;--border:#cfd7e0;--accent:#ff622d;--orange:#c93e0b;--wash:#ffede5;--safe:#087550;--rad:18px;--shadow:0 2px 3px #0b203704,0 7px 22px #0b203705;--digits:"Avenir Next Condensed","DIN Condensed","Arial Narrow",Arial,sans-serif;--track:#101b2d}
+:root[data-mode="dark"]{--bg:#080e17;--card:#121c2b;--ink:#f5f8ff;--soft:#1d293a;--sub:#b1bfd2;--dim:#98abc5;--border:#37445b;--line:#273346;--wash:#392521;--orange:#ff8855;--safe:#54e8b9}
+body{font-variant-numeric:tabular-nums;background:var(--bg)}
+.topbar{background:#080f1b;color:#fff;border:0;position:relative;z-index:22}
+.brand{font-size:21px;font-style:italic;letter-spacing:-.6px;font-weight:900;gap:11px}
+.logo{width:53px;height:39px}
+.bar{height:70px}
+.utilities .round{color:#e2e9fa}
+.bar .rule{background:#374354}
+nav button{color:#acbacd}
+nav button.active{color:white}
+nav button.active:after{height:4px;background:#ff6937;bottom:0}
+button,.btn,.pin,.tiles button,.keyboard button,.faces button{transition:background-color .13s ease,transform .17s ease,box-shadow .18s}
+button:active:not(:disabled){transform:scale(.96)}
+.btn.primary,.sessionBtns button:first-child,#uploadAll:enabled{background:linear-gradient(105deg,#ff7a39,#ff5a25);color:#210d06;box-shadow:inset 0 1px 0 #ffffff42,0 4px 14px #ed460f1c;font-weight:850}
+.btn.primary.red,#cameraBtn.red{background:#cc2949;color:#fff}
+h2{font-weight:800;letter-spacing:-.4px}
+h2 .icon,.videoHead .icon{color:var(--orange)}
+.card{overflow-wrap:anywhere}
+ .stat b{max-width:100%}
+#liveScore,#liveRate,#clock{font-variant-numeric:tabular-nums}
+@media(max-width:800px){.stats .stat b.fit{font-size:clamp(15px,4.6vw,26px)}}
+@media(min-width:801px){#beginGroup{display:none}}
+@media(max-width:800px){.dialog.fast #entry{display:flex}}
+.pagetop h1{display:flex;gap:10px;align-items:center;font-weight:900;letter-spacing:-.7px}
+.pagetop h1:before{content:"";background:var(--accent);width:6px;height:23px;transform:skew(-14deg);border-radius:2px}
+.banner{display:flex;background:linear-gradient(107deg,#101c30 5%,#172b48 57%,#101c2e);border:1px solid #ffffff14;box-shadow:0 9px 16px #101d310e;min-height:176px;padding:22px 30px;border-radius:20px}
+.banner:before{content:"";position:absolute;inset:0;background:radial-gradient(#94afd638 1px,transparent 1.15px) 0 0/7px 7px;mask-image:linear-gradient(90deg,transparent 0%,#0006 65%);z-index:-1}
+.banner:after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(93deg,#101d3200 42%,#10203c4a 63%,transparent 90%)}
+.art{height:112%;right:-23px;top:-4%;opacity:1}
+.banner h2{font-size:19px;gap:10px;font-weight:760}
+.banner h2:before{content:"";width:4px;height:16px;background:var(--accent);transform:skew(-14deg);border-radius:2px}
+.status{background:#0e1929ab;border:1px solid #7c91ab5c;color:#dce6f8;border-radius:6px;font-size:12px;font-weight:600;letter-spacing:.3px}
+.status.live{color:#74f5c1}
+.status.live:before{animation:glow 2s infinite}
+.stat b,.summary b,#videoStats b,.histRate,.listrow .rate{font-family:var(--digits);font-stretch:condensed;letter-spacing:-.55px;font-weight:700;font-variant-numeric:tabular-nums}
+.stats{margin-top:14px}
+.stat b{font-size:42px;line-height:1.12;letter-spacing:-1px}
+.stat:first-child b{color:#ff814a}
+.stat span{font-weight:500;color:#c6d4e6}
+.stat i{color:#a0afc8;font-weight:550}
+.stat+.stat:before{top:4px;height:calc(100% - 8px)}
+.sessionBtns{margin-left:clamp(0px,1vw,28px);align-self:center}
+.sessionBtns button,.sessionBtns .finish{border-radius:11px;height:48px;min-height:44px}
+.sessionBtns .finish{background:#0a1427dc;color:#fff;border-color:#9dafc573}
+.mapCard{padding:18px 20px}
+.mapCard .title{margin-bottom:14px}
+.segmented{background:var(--soft);padding:3px;border-radius:11px}
+.segmented button.active{background:var(--ink);color:var(--card);box-shadow:none}
+.court,#court{border-radius:12px;background:#1b2d40;color:#fff;overflow:hidden;box-shadow:0 1px 0 #fff2 inset}
+.court path[data-zone]{transition:fill .22s,fill-opacity .22s}
+.zone{box-shadow:none;color:#f1f5ff;text-shadow:0 1px 4px #060d18,0 0 10px #09142665;background:#122033a6;font-weight:650;border-radius:6px;letter-spacing:.1px;min-height:32px;padding:0 8px}
+.zone.selected{background:#ff783e;color:#171721;text-shadow:none;box-shadow:0 0 0 1px #ffae7099,0 3px 14px #090d1d33;font-weight:800}
+.zone.scored,.zone.scored.selected{color:#fff;text-shadow:none;background:#0b1629e8;box-shadow:0 2px 5px #050a1233;font-weight:550}
+.zone.scored.selected{box-shadow:0 0 0 2px #fff,0 2px 6px #08101c88}
+.zone.scored b{font-weight:850;font-size:19px;letter-spacing:-.5px;line-height:1.15}
+.zone:after{inset:-9px -3px}
+.legend{margin-top:14px;gap:20px}
+.legend i{border-radius:50%}
+#zoneStrip{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid var(--line);padding-top:14px;margin-top:14px}
+#zoneFocus{font-weight:800;font-size:16px;display:flex;align-items:center;gap:5px}
+#zoneFocus .icon{color:var(--orange);width:17px;height:17px}
+#zoneNumbers{font-weight:550;margin-top:2px;color:var(--sub);font-size:13px}
+#beginGroup{min-height:48px;min-width:114px;font-size:16px;border-radius:12px}
+#beginGroup .icon{height:19px;width:19px}
+#entry .title{margin-bottom:13px}
+#entry .pin{min-height:38px}
+.tiles button,.keyboard button{border-radius:11px;background:var(--soft);font-size:20px;font-family:var(--digits);font-weight:700;min-height:46px}
+.tiles button:last-child{font-family:inherit;font-size:14px}
+.tiles .selectedKey,.keyboard button.selectedKey{background:var(--ink);color:var(--card);border-color:transparent}
+.keyboard button.selectedKey{background:var(--accent);color:#210d06}
+.faces button{border-radius:11px;border:1px solid var(--line);font-size:12px;font-weight:600;background:var(--soft)}
+.faces button.selectedKey{box-shadow:inset 0 0 0 1px var(--accent)}
+.energy{display:flex;align-items:flex-end;gap:2px;height:20px}
+.energy i{width:4px;background:var(--border);border-radius:1.5px;transform:skew(-9deg)}
+.energy .lit{background:var(--effort)}
+[data-save]{letter-spacing:.3px}
+.fieldhead strong{font-size:16px;font-weight:800}
+.detailCard .title{margin-bottom:2px}
+.detailCard .num{font-weight:600}
+.listrow .rate{font-size:17px}
+.histRate{font-size:25px}
+.historyRow{gap:10px}
+.historyRow .grow{white-space:normal}
+.recentBars{display:flex;align-items:flex-end;gap:3px;height:33px;min-width:50px;justify-content:flex-end}
+.recentBars i{width:5px;border-radius:2px 2px 0 0;background:var(--border)}
+.summary{background:radial-gradient(ellipse at right top,#233e5e,#0e1b31 80%);color:#fff;border:0;padding:24px 16px}
+.summary span{color:#c0cee1}
+.summary>div:first-child b{color:#ff8b55}
+.summary>div+div{border-color:#ffffff2e}
+.summary b{font-size:31px}
+#zoneRanks td:last-child{position:relative;isolation:isolate}
+#zoneRanks td:last-child i{position:absolute;z-index:-1;height:4px;right:3px;bottom:5px;border-radius:3px}
+.empty.big{border-radius:15px;background:linear-gradient(140deg,var(--soft),var(--card));padding:30px 18px;margin:4px 0}
+.empty.big>.icon{width:48px;height:48px;color:var(--orange);stroke-width:1.5}
+.empty.big h3{font-size:20px}
+.empty.big .btn{background:var(--ink);color:var(--card);min-width:138px}
+.dialog{box-shadow:0 18px 70px #0209143b;border:1px solid var(--line)}
+.dialog.fast #entry{display:flex;padding:0;box-shadow:none;border:none}
+.dialog.fast #entry .title h2{display:none}
+.dialog.fast #entry .tagTools{width:100%;justify-content:space-between;flex-direction:row-reverse}
+.dialog.fast #entry .title{margin:0 0 9px}
+.dialog.fast>.title{margin:0;min-height:44px}
+.dialog.fast .primary{position:sticky;bottom:0;background-color:var(--accent);min-height:54px;font-size:17px}
+.dialog.fast>.title h2{font-size:20px}
+.dialog.fast #entry .formBody{gap:13px}
+#dialogTitle small{color:var(--sub);font-weight:500}
+#videoStage{background:linear-gradient(146deg,#152740,#090f1c);border-radius:12px}
+#videoStage #preview:not(.streaming){background:transparent}
+#videoStage:before{border-color:#ff814d;inset:15px;border-width:2.5px}
+#videoTip .icon{color:#ff8656;width:44px;height:44px;stroke-width:1.65}
+#videoStage:after{content:"";display:block;background:linear-gradient(90deg,transparent 33%,#aac6ff12 33%,#aac6ff12 calc(33% + 1px),transparent calc(33% + 1px),transparent 66%,#aac6ff12 66%,#aac6ff12 calc(66% + 1px),transparent calc(66% + 1px)),linear-gradient(transparent 33%,#aac6ff12 33%,#aac6ff12 calc(33% + 1px),transparent calc(33% + 1px),transparent 66%,#aac6ff12 66%,#aac6ff12 calc(66% + 1px),transparent calc(66% + 1px));clip-path:none;inset:0;border:none;pointer-events:none}
+#recordBar,#wakeLabel,#videoTip{z-index:2}
+#recordBar:before{animation:glow 1.7s infinite}
+#recordBar{background:#030914cf;letter-spacing:.5px}
+#videoStats{margin-top:12px;border:0;padding:14px 5px;background:var(--soft);border-radius:12px;gap:0}
+#videoStats div+div{border-left:1px solid var(--border)}
+#videoStats b{font-size:21px}
+#clipMeter{height:4px;background:#ffffff35;position:absolute;bottom:0;left:0;right:0;z-index:3}
+#clipMeter i{display:block;height:100%;background:var(--accent);width:0;transition:width .5s linear}
+#uploadResult.good{color:var(--safe)}
+#checkUpload{border-color:var(--border)}
+#strategy label.chosen{border-color:var(--orange)}
+#toast{background:#0b1528;border:1px solid #64748b66;color:#fff;box-shadow:0 6px 28px #0b122327;font-weight:600}
+@keyframes glow{0%,100%{box-shadow:0 0 0 0 #58eabe44}50%{box-shadow:0 0 0 5px #58eabe12}}
+@keyframes rising{from{opacity:.3;transform:translate3d(0,16px,0)}to{opacity:1;transform:translate3d(0,0,0)}}
+@keyframes flashstat{0%{opacity:.4;transform:translateY(6px)}100%{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:no-preference){
+ .dialog,.wrap>section:not([hidden]){animation:rising .22s ease-out both}
+ .stats.scored .stat b{animation:flashstat .25s ease-out}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;scroll-behavior:auto!important}}
+@media(min-width:801px) and (max-width:1100px){
+ .banner{padding:18px 22px}.stat{min-width:0;padding:0 20px}.stat b{font-size:34px}.art{right:-68px;opacity:.76}
+ #court{aspect-ratio:1.3}.mapCard{padding:15px}
+ .sessionBtns{margin-left:0;gap:5px}.sessionBtns button{padding:0 13px}
+ .brand{font-size:18px}.logo{width:43px}
+ .zone{font-size:12px}.legend{gap:11px;font-size:12px}
+}
+@media(max-width:800px){
+ :root{--rad:17px;--nav:65px;--gap:14px}
+ .bar{height:58px}.brand{font-size:19px;gap:8px}.logo{width:44px;height:34px}
+ .wrap{padding-left:13px;padding-right:13px}
+ .topbar{border-bottom:1px solid #ffffff0d}
+ nav{background:#0b1423;box-shadow:0 -2px 12px #0a1c3014}
+ nav button{font-size:11.5px;letter-spacing:.3px;gap:4px;color:#a7b4c9}
+ nav button.active{color:#ff8551}
+ nav button.active:after{display:block;top:0;bottom:auto;height:3px;width:34px;left:50%;transform:translateX(-50%)}
+ nav .icon{width:23px;height:23px}
+ .banner{border-radius:0;border:none;box-shadow:none;margin:-12px -13px 0;display:block;padding:12px 20px 19px;min-height:0;background:linear-gradient(107deg,#0a1323,#122441)}
+ .banner h2{height:44px;font-size:17px}
+ .banner .status{font-size:11px;padding:3px 7px}
+ .banner .art{height:140%;top:-12%;right:-26px;opacity:.84}
+ .banner:after{background:linear-gradient(95deg,#0a1323 10%,#0c1729bd 41%,#12223b14 95%),linear-gradient(0deg,#081324ed 0%,#08132476 55%,transparent 85%)}
+ .stats{margin-top:12px;display:grid;grid-template-columns:1.03fr 1.15fr .93fr 1.02fr;gap:0}
+ .stat{padding:0 0 0 13px;min-width:0;gap:4px;max-width:none}
+ .stat+.stat:before{display:block;top:8px;height:80%;background:#e3efff2e}
+ .stat b{font-size:clamp(26px,7.8vw,39px);letter-spacing:-.65px;white-space:nowrap;text-shadow:0 1px 5px #060c1844}
+ .stat span{font-size:12px;white-space:nowrap}.stat i{margin:0 3px}
+ .stat:last-child{align-items:flex-end}
+ .stat .icon{display:none}
+ .stats.dense{grid-template-columns:1fr 1.45fr .8fr 1.1fr}
+ .stats.dense b{font-size:clamp(17px,5.1vw,27px)}
+ .stats.dense .stat{padding-left:7px}.stats.dense .stat:first-child{padding-left:0}
+ .sessionBtns{top:12px;right:18px;gap:6px}
+ .sessionBtns button,.sessionBtns .finish{font-size:14px;padding:0 14px;height:44px;min-height:44px;border-radius:11px}
+ .sessionBtns button:after{inset:0}
+ .sessionBtns .icon{width:14px;height:14px}
+ .card{padding:14px}
+ .mapCard{padding:10px 11px 13px}
+ .mapCard .title{margin:0 2px 9px}
+ .segmented button{min-height:34px;min-width:57px;font-size:13px}
+ .court,#court{aspect-ratio:1.36;border-radius:11px}
+ .zone{font-size:clamp(11px,3.1vw,14px);padding:0 5px;min-height:27px;line-height:1.25}
+ .zone.scored,.zone.scored.tight{padding:3px 4px}
+ .zone.scored b,.zone.scored.tight b{font-size:clamp(12px,3.7vw,16px)}
+ .legend{font-size:12px;gap:14px;margin-top:11px}
+ .legend i{width:9px;height:9px}
+ #zoneStrip{margin-top:11px;padding:11px 2px 0}
+ #entry{display:none}
+ .summary{padding:18px 6px}.summary b{font-size:22px}
+ #videoStats b{font-size:19px}
+ #videoStats span{font-size:11.5px}
+ .dialog{border-radius:23px 23px 0 0;border-bottom:0}
+ .dialog:before{content:"";display:block;margin:0 auto 4px;height:4px;width:36px;background:var(--border);border-radius:10px}
+ .dialog.fast{padding-top:9px}
+ .keyboard button,.tiles button{height:48px}
+ .detailCard{padding:10px 14px}
+ .detailCard .empty{padding:14px 0 18px}
+ .detailCard .title{margin-bottom:1px}
+ .detailCard .title .textbtn{font-size:13px}
+ .listrow .rate{font-size:15px}
+ .histRate{font-size:22px}
+}
+@media(max-width:400px){
+ .zone.tight:not(.scored){font-size:11px}
+ .zone.tight.scored{font-size:10px;padding:3px}
+ .legend{font-size:11px;gap:10px}
+ .recentBars{display:none}
+ .dialog.fast #entry .formBody{gap:11px}
+}
+@media(max-width:365px){
+ .banner{padding:8px 13px 16px}.banner h2{font-size:15px;gap:6px}
+ .sessionBtns{right:12px;top:8px}.sessionBtns button,.sessionBtns .finish{padding:0 10px;font-size:13px}
+ .stat{padding-left:9px}.stat b{font-size:24px}.stat span{font-size:11px}
+ .mapCard{padding:9px}.zone{font-size:10.5px;padding:0 3px}
+ .zone.tight:not(.scored){font-size:10.5px}.zone.tight.scored{font-size:9.5px}
+ #zoneNumbers{font-size:12px}#beginGroup{min-width:106px;min-height:46px;font-size:15px}
+ .summary b{font-size:18px}.legend{gap:8px}.legend span{gap:4px}
+ .dialog.fast{padding-left:11px;padding-right:11px}.faces button{height:55px}
+ .brand{font-size:17px}.logo{width:40px}
+ .dialog.fast #entry .pin{font-size:13px}
+}
+
 </style>
 </head>
 <body>
 <header class="topbar">
  <div class="bar wrap">
   <div class="brand">
-   <svg viewBox="0 0 44 44" class="logo" aria-hidden="true">
-    <g transform="rotate(-28 22 22)"><circle cx="22" cy="22" r="20" fill="#ff5b1b"/>
-    <g fill="none" stroke="#202126" stroke-width="2.5"><circle cx="22" cy="22" r="19.4"/><path d="M2.6 22H41.4M22 2.6V41.4M8 8.5C18.5 15 18.5 29 8 35.5M36 8.5C25.5 15 25.5 29 36 35.5"/></g></g>
-   </svg>
+   <svg class="logo" viewBox="0 0 66 44" aria-hidden="true"><g fill="#ff6830"><path d="M1 15h26l-4 5H0zM8 7h25l-4 5H6zM7 23h16l-1 5H5zM12 31h14v5H10z"/><circle cx="43" cy="22" r="20.5"/></g><g transform="rotate(26 43 22)" stroke="#080f1b" stroke-width="2.7" fill="none"><path d="M22 22h43M43 1v42M28 6q18 16 0 32M58 6Q40 22 58 38"/></g></svg>
    投篮热区追踪器
   </div>
   <nav aria-label="主导航" id="navigation"></nav>
@@ -539,9 +751,10 @@ h1{font-size:21px}
      <div class="segmented" id="scope"><button data-scope="current" class="active">本次</button><button data-scope="all">累计</button></div>
     </div>
     <div class="court" id="court" role="group" aria-label="点选投篮区域"></div>
-    <div class="legend"></div>
+    <div class="legend" id="liveLegend"></div>
+    <div id="zoneStrip"><div><div id="zoneFocus"></div><div id="zoneNumbers"></div></div><button class="btn primary" id="beginGroup" data-icon="plus">记一组</button></div>
    </article>
-   <article class="card" id="entry">
+   <span id="entryAnchor" hidden></span><article class="card" id="entry">
     <div class="title"><h2 data-icon="bolt">快速记录</h2><div class="row tagTools"><button id="tagToggle" class="textbtn" aria-expanded="false" aria-controls="tagRow">＋标签</button><button class="pin" id="chooseZone"></button></div></div>
     <div id="tagRow" hidden><input id="tags" class="full" aria-label="本组标签" placeholder="标签用逗号分隔，例 接球投篮、急停"></div>
     <div class="formBody" id="form"></div>
@@ -579,7 +792,7 @@ h1{font-size:21px}
     <div id="videoStage">
      <video id="preview" autoplay muted playsinline></video>
      <div id="videoTip"><span data-icon="camera"></span><b id="tipText">开启后置摄像头</b><div class="camSpecs">720p · 30 帧/秒 · 每段 5 分钟</div></div>
-     <span id="recordBar" hidden></span>
+     <span id="recordBar" hidden></span><div id="clipMeter" hidden><i></i></div>
      <span id="wakeLabel" hidden></span>
     </div>
     <div class="videoControls"><button class="btn primary" id="cameraBtn"></button><button class="btn" id="closeCamera" hidden>关闭预览</button></div>
@@ -1023,7 +1236,22 @@ function notify(message){
 function attempt(fn){
  try{return fn()}catch(e){notify(e.message||'操作未完成，请重试。');render();return false}
 }
+// 底部面板复用桌面录入表单，关闭时放回原位，保留未提交的选择。
+function restoreEntry(){
+ if(!$('dialog').classList.contains('fast'))return;
+ $('entryAnchor').after($('entry'));$('dialog').classList.remove('fast');
+}
+function showQuickEntry(){
+ if(!matchMedia('(max-width:800px)').matches){
+  $('entry').scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+  return;
+ }
+ dialog('记录投篮 <small>第 '+(store.rows('current').length+1)+' 组</small>','');
+ $('dialog').classList.add('fast');$('dialog').appendChild($('entry'));
+}
+$('beginGroup').onclick=showQuickEntry;
 function dialog(title,body){
+ restoreEntry();
  $('toast').hidden=true;
  if($('overlay').hidden)focusBefore=document.activeElement;
  $('dialog').innerHTML='<div class="title"><h2 id="dialogTitle">'+title+'</h2><button class="round" data-close aria-label="关闭">'+icon('close')+'</button></div>'+body;
@@ -1031,6 +1259,7 @@ function dialog(title,body){
  $('dialog').focus({preventScroll:true});
 }
 function closeDialog(){
+ restoreEntry();
  $('overlay').hidden=true;document.body.style.overflow='';$('dialog').innerHTML='';
  if(focusBefore?.isConnected)focusBefore.focus({preventScroll:true});
 }
@@ -1056,12 +1285,16 @@ function applyTheme(){
  $('mode').innerHTML=icon(dark?'sun':'moon');
  $('mode').title=dark?'切换浅色模式':'切换深色模式';
  $('mode').setAttribute('aria-label',$('mode').title);
- document.querySelector('meta[name="theme-color"]').content=dark?'#111214':'#f5f5f6';
+ document.querySelector('meta[name="theme-color"]').content='#080f1b';
  if(ui.page==='analysis')renderAnalysis();
 }
 $('mode').onclick=()=>{store.setTheme(document.documentElement.dataset.mode==='dark'?'light':'dark');applyTheme()};
 if(darkMedia.addEventListener)darkMedia.addEventListener('change',applyTheme);else darkMedia.addListener(applyTheme);
 
+function effortBars(r){
+ const n=CONFIG.rpe.indexOf(r);
+ return '<span class="energy" aria-hidden="true" style="--effort:'+r.color+'">'+CONFIG.rpe.map((item,i)=>'<i class="'+(i<=n?'lit':'')+'" style="height:'+(7+i*3)+'px"></i>').join('')+'</span>';
+}
 function face(r){
  const i=CONFIG.rpe.indexOf(r);
  const eyes=i===0?'<path d="M7 12q2-3 4 0m6 0q2-3 4 0"/>':i===4?'<path d="m7 9 4 3-4 1m14-4-4 3 4 1"/>':'<path d="M9.5 10.5v1.6m9-1.6v1.6"/>';
@@ -1075,41 +1308,41 @@ function floorSVG(id){
  for(let j=0;j<23;j++){
   for(let x=-random()*145;x<600;){
    const w=80+random()*150,y=j*18;
-   boards+='<rect x="'+x+'" y="'+y+'" width="'+w+'" height="18" stroke="#c69557" stroke-opacity=".23" stroke-width=".8" fill="'+(random()>.43?'#fff8de':'#c68432')+'" opacity="'+(.08+random()*.22)+'"/>';
+   boards+='<rect x="'+x+'" y="'+y+'" width="'+w+'" height="18" stroke="#06101d" stroke-opacity=".5" stroke-width=".8" fill="'+(random()>.43?'#88a4c1':'#091523')+'" opacity="'+(.02+random()*.077)+'"/>';
    for(let k=0;k<4;k++){
     const yy=y+random()*17;
-    boards+='<path d="M'+(x+random()*w*.4)+' '+yy+'q25 -1.6 '+(w*.55)+' 0" stroke="#a46328" stroke-width=".6" opacity=".13" fill="none"/>';
+    boards+='<path d="M'+(x+random()*w*.4)+' '+yy+'q25 -1.6 '+(w*.55)+' 0" stroke="#bed8ed" stroke-width=".65" opacity=".085" fill="none"/>';
    }
    x+=w;
   }
  }
- return '<svg viewBox="0 0 600 400" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="wood'+id+'" x2=".7" y2="1"><stop stop-color="#efd0a1"/><stop offset=".57" stop-color="#f4dcb4"/><stop offset="1" stop-color="#edc994"/></linearGradient></defs>'+
+ return '<svg viewBox="0 0 600 400" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="wood'+id+'" x2=".7" y2="1"><stop stop-color="#223750"/><stop offset=".52" stop-color="#304b67"/><stop offset="1" stop-color="#1a2c43"/></linearGradient></defs>'+
  '<rect width="600" height="400" fill="url(#wood'+id+')"/>'+boards+
- '<path d="M220 0H380V180H220Z" fill="#b66e22" opacity=".12"/><g id="fill'+id+'"></g>'+
- '<g pointer-events="none" fill="none" stroke="#fffef8" stroke-width="3.5">'+
+ '<path d="M220 0H380V180H220Z" fill="#0d1e32" opacity=".62"/><g id="fill'+id+'"></g>'+
+ '<g pointer-events="none" fill="none" stroke="#aec7dc" stroke-width="2.8">'+
  '<path d="M1.7 1.7H598.3V398.3H1.7ZM86 0V155Q125 230 220 264Q300 294 380 264Q475 230 514 155V0M220 0V180H380V0M220 180a80 80 0 0 0 160 0M259 40v10a41 41 0 0 0 82 0V40M233 400a67 67 0 0 1 134 0"/>'+
  '<path d="M220 180a80 80 0 0 1 160 0" stroke-dasharray="11 9"/><path d="M220 52h-10m10 29h-10m10 29h-10m10 29h-10M380 52h10m-10 29h10m-10 29h10m-10 29h10"/>'+
- '<path d="M0 155H86M514 155H600M86 128H514M220 180V264L147 400M380 180V264L453 400" stroke="#96602c" stroke-opacity=".47" stroke-dasharray="6 6" stroke-width="1.8"/>'+
- '<g id="line'+id+'"></g><path d="M265 30H335" stroke="#805232" stroke-width="8" opacity=".32" stroke-linecap="round"/><path d="M266 27H334" stroke-width="8" stroke-linecap="round"/><path d="M300 28V38" stroke="#ed4f15" stroke-width="6"/><circle cx="300" cy="50" r="15" stroke="#fff" fill="#fff" fill-opacity=".3" stroke-width="7"/><circle cx="300" cy="50" r="15" stroke="#f0551d" stroke-width="4.5"/></g></svg><div class="labels" id="labels'+id+'"></div>';
+ '<path d="M0 155H86M514 155H600M86 128H514M220 180V264L147 400M380 180V264L453 400" stroke="#d2e7ff" stroke-opacity=".36" stroke-dasharray="6 6" stroke-width="1.8"/>'+
+ '<g id="line'+id+'"></g><path d="M265 30H335" stroke="#071424" stroke-width="8" opacity=".32" stroke-linecap="round"/><path d="M266 27H334" stroke-width="8" stroke-linecap="round"/><path d="M300 28V38" stroke="#ed4f15" stroke-width="6"/><circle cx="300" cy="50" r="15" stroke="#fff" fill="#fff" fill-opacity=".3" stroke-width="7"/><circle cx="300" cy="50" r="15" stroke="#f0551d" stroke-width="4.5"/></g></svg><div class="labels" id="labels'+id+'"></div>';
 }
 function drawCourt(id,stats,selected){
  const board=$(id);
  if(!board.firstChild)board.innerHTML=floorSVG(id);
  $('fill'+id).innerHTML=stats.map(z=>{
   const c=heat(z.rate);
-  return '<path data-zone="'+z.id+'" d="'+z.path+'" fill="'+(c?c.color:selected===z.id?'#ff792d':'#fff')+'" fill-opacity="'+(c?.color?'.63':selected===z.id?'.3':'0')+'"/>';
+  return '<path data-zone="'+z.id+'" d="'+z.path+'" fill="'+(c?c.color:selected===z.id?'#ff792d':'#fff')+'" fill-opacity="'+(c?.color?'.83':selected===z.id?'.49':'0')+'"/>';
  }).join('');
  const active=stats.find(z=>selected===z.id);
- $('line'+id).innerHTML=active?'<path stroke="#f75b1c" stroke-linejoin="round" stroke-width="4.5" d="'+active.path+'"/>':'';
+ $('line'+id).innerHTML=active?'<path stroke="'+(active.count?'#fff':'#ff9154')+'" stroke-linejoin="round" stroke-width="4.5" d="'+active.path+'"/>':'';
  $('labels'+id).innerHTML=stats.map(z=>{
   const sel=z.id===selected,scored=z.rate!==null;
   const desc=z.name+'，'+(scored?z.made+' 中，共 '+z.attempted+' 球，命中率 '+pct(z.rate):'未记录');
-  return '<button type="button" title="'+desc+'" aria-label="'+desc+'" aria-pressed="'+sel+'" data-zone="'+z.id+'" class="zone '+(scored?'scored ':'')+(sel?'selected ':'')+(z.y<200?'tight':'')+'" style="left:'+z.x/6+'%;top:'+z.y/4+'%;'+(scored?'color:'+heat(z.rate).ink:'')+'">'+(scored?'<b><span class="fullRate">'+pct(z.rate)+'</span><span class="compactRate">'+Math.round(z.rate)+'%</span></b><span>'+z.label+'</span>':(sel?icon('check'):'')+z.label)+'</button>';
+  return '<button type="button" title="'+desc+'" aria-label="'+desc+'" aria-pressed="'+sel+'" data-zone="'+z.id+'" class="zone '+(scored?'scored ':'')+(sel?'selected ':'')+(z.y<200?'tight':'')+'" style="left:'+z.x/6+'%;top:'+z.y/4+'%;'+'">'+(scored?'<b><span class="fullRate">'+pct(z.rate)+'</span><span class="compactRate">'+Math.round(z.rate)+'%</span></b><span>'+z.label+'</span>':(sel?icon('check'):'')+z.label)+'</button>';
  }).join('');
 }
 function legend(){
  const steps=CONFIG.heat;
- return [{color:'#ecd1a6',text:'未记录'},...steps.map((s,i)=>({color:s.color,text:i===0?'低于 '+steps[1].from+'%':!steps[i+1]?'≥ '+s.from+'%':s.from+'%–<'+steps[i+1].from+'%'}))].map(s=>'<span><i style="background:'+s.color+'"></i>'+s.text+'</span>').join('');
+ return [{color:'#394d66',text:'未记录'},...steps.map((s,i)=>({color:s.color,text:i===0?'低于 '+steps[1].from+'%':!steps[i+1]?'≥ '+s.from+'%':s.from+'%–<'+steps[i+1].from+'%'}))].map(s=>'<span><i style="background:'+s.color+'"></i>'+s.text+'</span>').join('');
 }
 // 快速录入与编辑共用同一套控件。投中零球需明确点选 0。
 function formHTML(v,editing){
@@ -1124,8 +1357,8 @@ function formHTML(v,editing){
  '<div><div class="fieldhead"><span>命中数</span><strong data-result>'+resultText(v)+'</strong></div>'+
  (keys&&!v.custom?'<div class="keyboard '+(v.attempted===20?'seven':'')+'">'+keys+'</div>':stepper('made',v.made,v.attempted,0))+'</div>'+
  '<div><div class="fieldhead"><span>体力感受<small>选填</small></span><span class="small muted">'+(v.rpe?'用力程度 '+v.rpe+' / 10':'')+'</span></div>'+
- '<div class="faces">'+CONFIG.rpe.map(r=>key(face(r)+r.label,'data-rpe="'+r.value+'" aria-label="'+r.label+'，用力程度 '+r.value+'"',v.rpe===r.value)).join('')+'</div></div>'+
- '<button class="btn primary full" data-save>'+icon(editing?'check':'plus')+(editing?'保存修改':'记录本组')+'</button>';
+ '<div class="faces">'+CONFIG.rpe.map(r=>key(effortBars(r)+r.label,'data-rpe="'+r.value+'" aria-label="'+r.label+'，用力程度 '+r.value+'"',v.rpe===r.value)).join('')+'</div></div>'+
+ '<button class="btn primary full" data-save>'+icon(editing?'check':'plus')+(editing?'保存修改':'记录本组'+(validScore(v)?'　'+v.attempted+' 投 '+v.made+' 中':''))+'</button>';
 }
 function resultText(v){return validScore(v)?v.made+' / '+v.attempted+'　'+pct(store.totals([v]).rate):''}
 function validScore(v){return Number.isInteger(v.attempted)&&v.attempted>=1&&v.attempted<=CONFIG.maxAttempts&&Number.isInteger(v.made)&&v.made>=0&&v.made<=v.attempted}
@@ -1144,6 +1377,7 @@ function initForm(root,v,editing=false){
   const field=e.target.dataset.field;if(!field)return;
   v[field]=e.target.value===''?null:Number(e.target.value);
   root.querySelector('[data-result]').textContent=resultText(v);
+  if(!editing)root.querySelector('[data-save]').innerHTML=icon('plus')+'记录本组'+(validScore(v)?'　'+v.attempted+' 投 '+v.made+' 中':'');
   if(field==='attempted')root.querySelector('[data-field="made"]').max=v.attempted||0;
  };
  root.onclick=e=>{
@@ -1159,6 +1393,9 @@ function initForm(root,v,editing=false){
     else{
      notify(zoneName(v.zoneId)+' · '+v.attempted+' 投 '+v.made+' 中'+(!sid?'，已开始计时':''));
      v.made=null;v.rpe=null;v.tags=[];
+     if($('dialog').classList.contains('fast'))closeDialog();
+     const stats=document.querySelector('.stats');
+     stats.classList.remove('scored');void stats.offsetWidth;stats.classList.add('scored');
     }
     render();
    });return;
@@ -1193,13 +1430,16 @@ $('tagToggle').onclick=()=>{
 };
 function selectZone(id){
  videoZone(id);drawTrainMap();
- if(matchMedia('(max-width:800px)').matches){
-  const entry=$('entry'),limit=window.innerHeight-70;
-  if(entry.getBoundingClientRect().bottom>limit)entry.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
- }
+ if(rec.active||rec.resume){notify('录像区域 · '+zoneName(id));return}
+ if(matchMedia('(max-width:800px)').matches)showQuickEntry();
 }
 function drawTrainMap(){
- drawCourt('court',store.zones(store.rows(ui.scope)),ui.record.zoneId);
+ const zones=store.zones(store.rows(ui.scope)),z=zones.find(r=>r.id===ui.record.zoneId);
+ drawCourt('court',zones,z.id);
+ $('liveLegend').hidden=!zones.some(r=>r.count);
+ $('zoneFocus').innerHTML=icon('pin')+z.name;
+ $('zoneNumbers').textContent=z.count?(ui.scope==='all'?'累计 ':'本次 ')+z.attempted+' 投 '+z.made+' 中 · '+pct(z.rate):
+   rec.active?'点选球场可切换录像区域':'点选球场区域，开始记录';
  $('chooseZone').innerHTML=icon('pin')+zoneName(ui.record.zoneId)+icon('down');
  document.querySelectorAll('[data-scope]').forEach(b=>mark(b,ui.scope===b.dataset.scope));
 }
@@ -1242,6 +1482,7 @@ function removeShot(r,undo){
 $('undo').onclick=()=>{const list=store.rows('current');if(list.length)removeShot(list[list.length-1],true)};
 function tick(){
  $('clock').textContent=duration(store.elapsed(store.current()));
+ $('clock').classList.toggle('fit',$('clock').textContent.length>5);
  updateVideoTime();
 }
 function renderTrain(){
@@ -1252,6 +1493,7 @@ function renderTrain(){
  $('liveGroups').textContent=$('groupCount').textContent=t.count;
  document.querySelector('.stats').classList.toggle('dense',t.attempted>=100||store.elapsed(s)>=3600000);
  $('liveScore').innerHTML=t.made+'<i>/</i>'+t.attempted;
+ $('liveScore').classList.toggle('fit',String(t.attempted).length+String(t.made).length>=5);
  $('sessionBtns').innerHTML='<button data-time="'+(!s?'start':s.runningSince?'pause':'resume')+'">'+icon(s?.runningSince?'pause':'play')+(!s?'开始训练':s.runningSince?'暂停':'继续')+'</button>'+
  (s?'<button data-time="finish" class="finish">'+icon('stop')+'结束</button>':'');
  $('undo').disabled=!list.length;
@@ -1273,12 +1515,21 @@ $('sessionBtns').onclick=e=>{
 function emptyView(ico,title,desc,button='去记录'){
  return '<div class="empty big">'+icon(ico)+'<h3>'+title+'</h3><span>'+desc+'</span><button class="btn" data-go="train">'+button+'</button></div>';
 }
+// 小图只显示实际记录过的组。高度表示命中率，按时间从左向右排列。
+function groupBars(rows){
+ if(!rows.length)return '';
+ return '<span class="recentBars" aria-hidden="true">'+rows.slice(-8).map(r=>{
+  const rate=store.totals([r]).rate;
+  return '<i style="height:'+Math.max(7,Math.round(rate))+'%;background:'+heat(rate).color+'"></i>';
+ }).join('')+'</span>';
+}
 function renderHistory(){
  const list=store.sessions(),s=list.find(s=>s.id===ui.session);
+ const groups=new Map();if(!s)for(const r of store.rows()){if(!groups.has(r.sessionId))groups.set(r.sessionId,[]);groups.get(r.sessionId).push(r)}
  if(!s){
   ui.session=null;
   $('history').innerHTML='<div class="pagetop"><h1>训练历史</h1><button class="textbtn" data-settings>'+icon('settings')+'数据管理</button></div><div class="card">'+
-  (list.length?list.map(s=>'<button class="historyRow" data-session="'+s.id+'"><div class="grow"><strong>'+when(s.startedAt,true)+'</strong> '+(!s.endedAt?'<span class="tag">本次</span>':'')+'<div class="muted">'+duration(store.elapsed(s))+' · '+s.count+' 组 · '+s.attempted+' 投 '+s.made+' 中</div></div><b class="histRate">'+pct(s.rate)+'</b>'+icon('next')+'</button>').join(''):emptyView('history','还没有训练记录','开始训练并记录一组，之后可以在这里回顾。'))+'</div>';
+  (list.length?list.map(s=>'<button class="historyRow" data-session="'+s.id+'"><div class="grow"><strong>'+when(s.startedAt,true)+'</strong> '+(!s.endedAt?'<span class="tag">本次</span>':'')+'<div class="muted">'+duration(store.elapsed(s))+' · '+s.count+' 组 · '+s.attempted+' 投 '+s.made+' 中</div></div>'+groupBars(groups.get(s.id)||[])+'<b class="histRate">'+pct(s.rate)+'</b>'+icon('next')+'</button>').join(''):emptyView('history','还没有训练记录','开始训练并记录一组，之后可以在这里回顾。'))+'</div>';
   return;
  }
  $('history').innerHTML='<div class="pagetop"><button class="textbtn" id="backHistory">'+icon('back')+'全部训练</button><button class="textbtn danger" id="deleteSession" '+(!s.endedAt?'hidden':'')+'>'+icon('bin')+'删除本次训练</button></div>'+
@@ -1361,7 +1612,7 @@ function renderAnalysis(){
  $('effortScope').textContent=ui.trendZone?zoneName(ui.trendZone):'全部区域';
  const score=x=>x.count?x.made+' / '+x.attempted:'—';
  const weak=a.weak;
- $('zoneRanks').innerHTML=table(['区域','组数','命中 / 出手','命中率'],a.rank.map(x=>[x.name,x.count,score(x),'<b>'+pct(x.rate)+'</b>']))+
+ $('zoneRanks').innerHTML=table(['区域','组数','命中 / 出手','命中率'],a.rank.map(x=>[x.name,x.count,score(x),'<b>'+pct(x.rate)+'</b><i aria-hidden="true" style="width:'+x.rate+'%;background:'+heat(x.rate).color+'"></i>']))+
  '<p class="insight">'+(weak&&a.ranked>1?'在至少出手 '+CONFIG.minShots+' 次的区域里，<b>'+weak.name+'</b> 命中率最低（'+pct(weak.rate)+'）。下次可优先复练。':'至少两个区域各投 '+CONFIG.minShots+' 球后再比较薄弱点。')+'</p>';
  const d=trend.drop;
  $('timeStats').innerHTML=table(['用时（分）','命中 / 出手','命中率','平均用力'],trend.time.map(t=>[t.label,score(t),pct(t.rate),t.effort===null?'—':t.effort.toFixed(1)]))+
@@ -1922,8 +2173,10 @@ function videoZone(id){
  }
 }
 function videoStats(){
+ $('clipMeter').hidden=!rec.current;
  const ms=rec.current?Math.max(0,performance.now()-rec.current.clock):0;
  const seconds=Math.max(0,Math.ceil((vc.segmentMs-ms)/1000));
+ if(rec.current)$('clipMeter').firstElementChild.style.width=Math.min(100,ms/vc.segmentMs*100)+'%';
  const elapsed=duration(rec.elapsed+ms);
  $('recorded').textContent=elapsed;$('leftTime').textContent=duration(seconds*1000);
  $('savedCount').textContent=sessionVideos().length+' 段';
@@ -1940,6 +2193,7 @@ async function space(){
 }
 function showCamera(){
  const ready=!!rec.stream;
+ $('preview').classList.toggle('streaming',ready);
  $('cameraBar').hidden=ui.page==='video'||!recBusy();
  $('videoTip').hidden=ready;
  $('tipText').textContent=rec.opening?'正在请求摄像头权限…':!mediaOK?'请使用支持录制的 HTTPS 浏览器':rec.resume?'等待恢复录制':'开启后置摄像头';
@@ -2397,13 +2651,14 @@ function render(){
  $('demoBar').hidden=!store.demo;
  $('warning').hidden=!store.warning;$('warning').textContent=store.warning;
  for(const [id] of nav)$(id).hidden=ui.page!==id;
- document.querySelectorAll('nav button').forEach(b=>mark(b,b.dataset.go===ui.page));
+ document.querySelectorAll('nav button').forEach(b=>{mark(b,b.dataset.go===ui.page);if(b.dataset.go===ui.page)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
  if(ui.page==='train')renderTrain();
  if(ui.page==='analysis')renderAnalysis();
  if(ui.page==='history')renderHistory();
  showCamera();
 }
 function go(page){
+ if($('dialog').classList.contains('fast'))closeDialog();
  ui.page=page;render();window.scrollTo(0,0);if(page==='video')videoPage();
 }
 document.addEventListener('click',e=>{
