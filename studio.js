@@ -181,23 +181,77 @@ function practiceTargets(player,size){
  return zones.sort((a,b)=>b.attempted-a.attempted);
 }
 
+// Treat a daily data file as data only, never as a script or a source of URLs.
+function isCampUpdate(d,current){
+ try{
+  const fields=v=>typeof v==='string'&&v.length>0&&v.length<=100&&!/[<>"&\x00-\x1f]/.test(v);
+  const count=v=>Number.isSafeInteger(v)&&v>=0;
+  const validDate=x=>typeof x==='string'&&/^\d{4}-\d\d-\d\d$/.test(x);
+  if(d.schema!==1||d.season!==current.season||!count(d.serial)||d.serial<=current.serial||
+   !validDate(d.through)||d.through<current.through||!validDate(d.rosterDate)||d.rosterDate<current.rosterDate||
+   d.rosterDate<d.through||d.prior!==20||d.minGames!==5||!count(d.games)||d.games<current.games)return false;
+  if(Object.keys(d.teams).length!==30||Object.keys(d.boards).length!==CONFIG.zones.length)return false;
+  for(const [code,t] of Object.entries(d.teams)){
+   if(!Object.hasOwn(current.teams,code)||t.cn!==current.teams[code].cn||t.code!==current.teams[code].code||
+    ![t.main,t.alt].every(c=>typeof c==='string'&&/^#[a-f0-9]{6}$/.test(c))||t.main===t.alt)return false;
+  }
+  if(!Array.isArray(d.players)||!Array.isArray(d.profiles)||d.players.length<400||d.players.length+d.profiles.length>1000)return false;
+  const byId=new Map(),tags=new Set();
+  for(const p of d.players.concat(d.profiles)){
+   if(![p.id,p.en,p.cn,p.tag,p.short,p.back,p.team,p.photo].every(fields)||!/^\d+$/.test(p.id)||byId.has(p.id)||
+    !Object.hasOwn(d.teams,p.team)||typeof p.no!=='string'||!/^\d{0,2}$/.test(p.no)||!/^[0-9a-f]{12}$/.test(p.photo)||
+    (p.nbaId!==undefined&&(!fields(p.nbaId)||!/^\d+$/.test(p.nbaId))))return false;
+   let total=0;
+   for(const z of CONFIG.zones){
+    const pair=p.z[z.id];
+    if(!Array.isArray(pair)||pair.length!==2||!pair.every(count)||pair[0]>pair[1])return false;
+    total+=pair[1];
+   }
+   if((total>0)!==(byId.size<d.players.length)||total>10000)return false;
+   if(total&&tags.has(p.tag))return false;
+   byId.set(p.id,p);if(total)tags.add(p.tag);
+  }
+  if(current.players.some(p=>byId.get(p.id)?.tag!==p.tag))return false;
+  for(const z of CONFIG.zones){
+   const b=d.boards[z.id];
+   if(b.min!==current.boards[z.id].min||!count(b.count)||b.count<20||!count(b.m)||!count(b.a)||!b.a||
+    b.avg!==b.m/b.a||b.avg>1||!Array.isArray(b.leaders)||b.leaders.length!==20||
+    new Set(b.leaders.map(r=>r.id)).size!==20)return false;
+   for(const [i,r] of b.leaders.entries()){
+    const [m,a]=byId.get(r.id).z[z.id];
+    if(r.rank!==i+1||r.m!==m||r.a!==a||a<b.min||!count(r.gp)||r.gp<d.minGames||!Number.isFinite(r.adj)||
+     Math.abs(r.adj-(m+d.prior*b.avg)/(a+d.prior))>1e-10||i&&r.adj>b.leaders[i-1].adj)return false;
+   }
+  }
+  return true;
+ }catch{return false}
+}
+
 const playersByTag=new Map(campData.players.map(p=>['同练 · '+p.tag,p]));
 function playerForTags(tags){return playersByTag.get(tags?.find(t=>playersByTag.has(t)))}
 
 function startPractice(){
- const {players,profiles,teams,season,through}=campData;
- const everyone=players.concat(profiles);
- const canTrain=new Set(players.map(p=>p.id));
+ let live=campData,{players,profiles,teams,season,through}=live;
+ let everyone=players.concat(profiles);
+ let canTrain=new Set(players.map(p=>p.id));
  const sizes=[10,20,50];
- const roster=new Map(everyone.map(p=>[p.id,p]));
+ let roster=new Map(everyone.map(p=>[p.id,p]));
  let player=roster.get('3975')||players[0],size=20,focus='',source='all',back='train';
  const root=document.createElement('section');
  root.id='camp';root.hidden=true;root.className='stack';
  $('train').after(root);
  const searchIcon='<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.8"/><path d="m16 16 5 5"/></svg>';
  root.innerHTML=`<div class="pagetop"><button class="textbtn" id="campBack">${icon('back')}返回</button><h1>球星训练</h1>
-  <button id="roster" aria-haspopup="dialog">${searchIcon}全部球员 <span>${everyone.length}</span></button></div>
-  <div class="grid"><div class="stack">
+  <button id="roster" aria-haspopup="dialog">${searchIcon}全部球员 <span id="campTotal">${everyone.length}</span></button></div>
+  <div id="campNav"><div class="segmented" role="group" aria-label="球星训练视图"><button id="campPlan">球员同练</button><button id="campRanks">分区 TOP 20</button></div><small id="campDates"></small></div>
+  <article id="zoneBoard" class="card" hidden>
+   <div class="between"><h2>分区 TOP 20</h2><select id="rankZone" aria-label="选择排名热区"></select></div>
+   <div id="rankBrief"></div>
+   <details id="rankRules"><summary>入榜标准与校正率</summary><div id="rankRuleText"></div></details>
+   <div class="rankCols rankHead"><span>排名</span><span>球员 · 球队</span><span>命中 / 出手</span><span>校正率</span></div>
+   <div id="zoneRows"></div>
+  </article>
+  <div class="grid" id="campProfile"><div class="stack">
    <article class="starCard">
     <div id="jersey" aria-live="polite"></div>
     <div class="starShelf"><button class="stepStar" id="prevStars" aria-label="向前浏览球星">${icon('back')}</button>
@@ -209,16 +263,60 @@ function startPractice(){
    <article class="card workout"><div class="between"><h2>同款出手分布</h2><div class="segmented" id="targets"></div></div>
    <p id="fewAttempts" class="note" hidden></p><div id="drills"></div><button class="btn full primary" id="launchPlan"></button></article></div>
    <article class="card mapCard"><div class="title"><h2>热区对比</h2><span class="small muted" id="compareBasis"></span></div>
-   <div class="court" id="playerCourt" role="group" aria-label="球星投篮热区"></div><div class="legend">${legend()}</div><div id="versus"></div>
-   <details><summary>数据来源与分区</summary><p class="note">射手训练营 · ${season} 赛季，截至 ${through}。球队、号码与数据均按该日快照展示。出手分布只含可定位的运动战投篮，罚球线指中投。不同区域的样本量有差异。</p>
+   <div class="court" id="playerCourt" role="group" aria-label="球星投篮热区"></div><div class="legend">${legend()}</div><div id="versus"></div><button id="rankThisZone" class="textbtn"></button>
+   <details><summary>数据来源与分区</summary><p class="note" id="campSource"></p>
    <p class="note">球员照片来自 ESPN 与 NBA，队徽来自 ESPN。照片可能随赛季更新，离线时显示球队配色与球衣号码。</p></details></article></div>`;
  $('targets').innerHTML=sizes.map(n=>'<button data-size="'+n+'">'+n+' 球</button>').join('');
+ let ranked=false,area='top';
+ const zoneTitle=id=>id==='ft'?'罚球线中投':zoneName(id);
+ const rate=value=>(100*value).toFixed(1)+'%';
+ const jerseyNo=p=>p.no?'#'+p.no:'号码待定';
+ const affiliation=p=>(p.lastTeam?'末场 · ':'')+teams[p.team].cn;
+ for(const z of CONFIG.zones)$('rankZone').add(new Option(zoneTitle(z.id),z.id));
+ function dates(){
+  const md=date=>date.slice(5).replace('-','/');
+  $('campDates').textContent='比赛 '+md(through)+' · 名单 '+md(live.rosterDate);
+  $('campDates').title='比赛统计截至 '+through+'，阵容核对于 '+live.rosterDate+'（美东）';
+  $('campSource').textContent=season+' 赛季 · 比赛截至 '+through+'。球队、号码和配色核对于 '+live.rosterDate+'，无现役名单的球员标注末场球队。热区统计为赛季运动战，罚球线区域只含中投。';
+  $('noWorkout').querySelector('p').textContent='截至 '+through+'，没有这名球员可核验的运动战出手位置。请另选一名球员。';
+  $('campTotal').textContent=everyone.length;
+ }
+ function drawBoard(){
+  const b=live.boards[area];
+  $('rankZone').value=area;
+  $('rankBrief').innerHTML=`<strong>${zoneTitle(area)}</strong> · 至少 ${live.minGames} 场在该区出手，累计 ≥ ${b.min} 投<br>联盟命中率 ${rate(b.avg)}　·　${b.count} 人达标　·　按校正率排名`;
+  const thresholds=[...new Set(CONFIG.zones.map(z=>live.boards[z.id].min))].sort((a,b)=>b-a);
+  $('rankRuleText').innerHTML=`<p>每个热区独立从全联盟选前 20。球员须至少有 ${live.minGames} 场在该区出手，并达到以下赛季累计出手数。</p>`+
+   thresholds.map(n=>`<p><b>${n} 投</b>${CONFIG.zones.filter(z=>live.boards[z.id].min===n).map(z=>zoneTitle(z.id)).join('、')}</p>`).join('')+
+   `<p>校正率 =（该区命中数 + ${live.prior} × 该区联盟命中率）÷（该区出手数 + ${live.prior}）。少量出手的球员受联盟平均水平影响更大。按未舍入的校正率排序，同率优先出手多者。</p><p>仅统计可定位的运动战。罚球线中投不含正式罚球。点球员可打开该区热图并同练。</p>`;
+  $('zoneRows').innerHTML=b.leaders.map(r=>{
+   const p=roster.get(r.id);
+   return `<button data-star="${p.id}" class="rankCols rankPick" style="${palette(p)}" aria-label="${zoneTitle(area)}第 ${r.rank} 名，${p.cn}，${r.m} 中 ${r.a} 投，校正率 ${rate(r.adj)}">
+     <b>${r.rank}</b><span class="rankName">${portrait(p)}<span>${p.cn}<small>${affiliation(p)} · ${r.gp} 场</small></span></span>
+     <span>${r.m} / ${r.a}<small>实际 ${rate(r.m/r.a)}</small></span><strong>${rate(r.adj)}</strong></button>`;
+  }).join('');
+ }
+ function view(ranks){
+  ranked=ranks;
+  mark($('campPlan'),!ranked);mark($('campRanks'),ranked);
+  $('zoneBoard').hidden=!ranked;$('campProfile').hidden=ranked;
+  if(ranked)drawBoard();else card();
+ }
+ $('rankZone').onchange=e=>{area=e.target.value;drawBoard()};
+ $('campRanks').onclick=()=>view(true);
+ $('campPlan').onclick=()=>view(false);
+ $('rankThisZone').onclick=()=>{area=focus;view(true);window.scrollTo(0,0)};
+ $('zoneRows').onclick=e=>{
+  const row=e.target.closest('[data-star]');if(!row)return;
+  player=roster.get(row.dataset.star);focus=area;view(false);highlight();window.scrollTo(0,0);
+ };
+ dates();
  // Use the ESPN athlete IDs from the same box scores as the shot snapshot.
  const asset=(path,w)=>'https://a.espncdn.com/'+(w?'combiner/i?img=/'+path+'&w='+w:path);
- const head=(p,w)=>p.nbaId?'https://cdn.nba.com/headshots/nba/latest/'+(w?'260x190':'1040x760')+'/'+p.nbaId+'.png':asset('i/headshots/nba/players/full/'+p.id+'.png',w);
+ const head=(p,w)=>(p.nbaId?'https://cdn.nba.com/headshots/nba/latest/'+(w?'260x190':'1040x760')+'/'+p.nbaId+'.png':asset('i/headshots/nba/players/full/'+p.id+'.png',w))+(p.nbaId||!w?'?':'&')+'v='+p.photo;
  const logo=(p,w)=>asset('i/teamlogos/nba/500/'+p.team.toLowerCase()+'.png',w);
  const palette=p=>'--kit:'+teams[p.team].main+';--trim:'+teams[p.team].alt;
- const portrait=p=>`<span class="starFace" aria-hidden="true"><span>${p.no}</span><img alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" ${p.nbaId?'':'crossorigin="anonymous"'} src="${head(p,160)}"></span>`;
+ const portrait=p=>`<span class="starFace" aria-hidden="true"><span>${p.no||"–"}</span><img alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" ${p.nbaId?'':'crossorigin="anonymous"'} src="${head(p,160)}"></span>`;
  function imageFallback(e){
   const img=e.target;
   if(!(img instanceof HTMLImageElement))return;
@@ -244,12 +342,13 @@ function startPractice(){
    <path d="M6 48 10 106 19 107 13 59 23 84 16 48M94 48 90 106 81 107 87 59 77 84 84 48" fill="#000" opacity=".19"/>
    <g text-anchor="middle" font-family="Arial, sans-serif" font-weight="900" fill="white">
     <text x="50" y="43" font-size="12" letter-spacing=".7" textLength="${Math.min(62,p.back.length*8)}" lengthAdjust="spacingAndGlyphs">${p.back}</text>
-    <text x="50" y="89" font-size="49" stroke="var(--trim)" stroke-width="2.6" paint-order="stroke">${p.no}</text>
+    <text x="50" y="89" font-size="49" stroke="var(--trim)" stroke-width="2.6" paint-order="stroke">${p.no||"–"}</text>
    </g></svg>`;
  }
  $('chooseAnother').onclick=()=>$('roster').click();
  const rail=$('starRail');
- const featured=[...new Set(['3975','3945274','3202','6475','3992',...players.slice(0,20).map(p=>p.id)])].map(id=>roster.get(id)).filter(Boolean);
+ const chooseFeatured=()=>[...new Set(['3975','3945274','3202','6475','3992',...players.slice(0,20).map(p=>p.id)])].map(id=>roster.get(id)).filter(Boolean);
+ let featured=chooseFeatured();
  function railButton(p){
   return `<button class="quickStar" style="${palette(p)}" data-star="${p.id}" aria-label="${p.cn}，${teams[p.team].cn}" aria-pressed="false">${portrait(p)}<span>${p.short}</span></button>`;
  }
@@ -278,14 +377,14 @@ function startPractice(){
   const el=$('jersey');
   if(el.dataset.hero===player.id)return;
   const p=player,team=teams[p.team];
-  el.dataset.hero=p.id;
+  el.dataset.hero=p.id;el.classList.toggle('oldPortrait',!!p.portraitPending);
   el.style.setProperty('--kit',team.main);el.style.setProperty('--trim',team.alt);
   el.innerHTML=`<div class="starCopy">
-    <div class="starTeam"><span class="teamLogo"><img alt="" referrerpolicy="no-referrer" crossorigin="anonymous" src="${logo(p,80)}"></span>${team.cn}<span class="starNo">#${p.no}</span></div>
-    <h2 class="${p.cn.length>8?'longName':''}">${p.cn}</h2><p class="englishName">${p.en}</p>
+    <div class="starTeam"><span class="teamLogo"><img alt="" referrerpolicy="no-referrer" crossorigin="anonymous" src="${logo(p,80)}"></span>${team.cn}<span class="starNo">${jerseyNo(p)}</span></div>
+    <h2 class="${p.cn.length>8?'longName':''}">${p.cn}</h2><p class="englishName">${p.en}</p>${p.lastTeam?'<small class="rosterNote">按末场球队展示</small>':p.portraitPending?'<small class="rosterNote">新队定妆照待更新</small>':''}
     <div class="starStats" ${t.attempted?"":"hidden"}><div><b>${pct(t.rate)}</b><span>运动战命中率</span></div><div><b>${t.made}<small> / ${t.attempted}</small></b><span>命中 / 出手</span></div></div>
    </div>
-   <div class="starPhoto" aria-hidden="true"><strong>${p.no}</strong><img alt="" decoding="async" fetchpriority="high" referrerpolicy="no-referrer" ${p.nbaId?'':'crossorigin="anonymous"'} src="${head(p)}">${shirt(p)}</div>`;
+   <div class="starPhoto" aria-hidden="true"><strong>${p.no||"–"}</strong><img alt="" decoding="async" fetchpriority="high" referrerpolicy="no-referrer" ${p.nbaId?'':'crossorigin="anonymous"'} src="${head(p)}">${shirt(p)}</div>`;
   highlight();
  }
  function choose(id){
@@ -297,7 +396,8 @@ function startPractice(){
   if(b)choose(b.dataset.star);
  };
  const normalize=s=>s.normalize('NFD').replace(/[\u0300-\u036f\s.'’·-]/g,'').toLowerCase();
- const searchTerms=new Map(everyone.map(p=>[p.id,normalize([p.cn,p.en,p.short,p.back,p.team,teams[p.team].code,teams[p.team].cn].join(' '))]));
+ const terms=()=>new Map(everyone.map(p=>[p.id,normalize([p.cn,p.en,p.short,p.back,p.team,teams[p.team].code,teams[p.team].cn].join(' '))]));
+ let searchTerms=terms();
  $('roster').onclick=()=>{
   dialog('选择球星',`<div id="starFinder"><div class="finderTools">
    <label>${searchIcon}<input id="starQuery" type="search" autocomplete="off" aria-label="搜索球员、球队或号码" placeholder="球员、球队或号码"></label>
@@ -312,7 +412,7 @@ function startPractice(){
    const next=matches.slice(shown,shown+40);
    shown+=next.length;
    list.insertAdjacentHTML('beforeend',next.map(p=>`<button class="starResult" data-star="${p.id}" style="${palette(p)}" aria-pressed="${p===player}">
-    ${portrait(p)}<span><b>${p.cn}</b><small>${teams[p.team].cn} · #${p.no}${canTrain.has(p.id)?'':' · 仅看资料'}</small></span>
+    ${portrait(p)}<span><b>${p.cn}</b><small>${affiliation(p)} · ${jerseyNo(p)}${canTrain.has(p.id)?'':' · 仅看资料'}</small></span>
     ${p===player?icon('check'):''}${shirt(p)}</button>`).join(''));
    if(matches.length>shown)list.insertAdjacentHTML('beforeend','<button class="showPlayers btn full">查看更多球员</button>');
   }
@@ -329,7 +429,7 @@ function startPractice(){
   list.onclick=e=>{
    if(e.target.closest('.showPlayers')){more();return}
    const b=e.target.closest('[data-star]');if(!b)return;
-   closeDialog();choose(b.dataset.star);
+   closeDialog();ranked=false;choose(b.dataset.star);view(false);highlight();
   };
   input.oninput=team.onchange=filter;filter();
   if(matchMedia('(pointer:fine)').matches)input.focus();
@@ -352,6 +452,7 @@ function startPractice(){
   $('launchPlan').textContent=(active?.p.id===player.id&&active.n===size?'继续':'开始')+'同练 · '+size+' 球';
   drawCourt('playerCourt',zones,focus);
   const mine=store.zones(store.rows(source)).find(z=>z.id===focus);
+  $('rankThisZone').textContent='查看'+zoneTitle(focus)+' TOP 20';
   $('compareBasis').textContent=source==='all'?'我的累计':'所选训练';
   $('versus').innerHTML='<div class="between"><h2>'+zoneName(focus)+'</h2><button class="textbtn orange" data-practice="'+focus+'">单练这个区'+icon('next')+'</button></div>'+
    [[player.short,hot],['我',mine]].map(([name,z])=>'<div class="between"><span>'+name+'</span><span class="muted">'+z.made+' / '+z.attempted+'</span><b>'+pct(z.rate)+'</b></div>').join('');
@@ -362,7 +463,7 @@ function startPractice(){
   source=sid;
   const active=get(sid==='all'?store.current()?.id:sid);
   if(active){player=active.p;size=active.n}
-  focus=zone;go('camp');
+  ranked=false;focus=zone;go('camp');
  }
  $('campBack').onclick=()=>go(back);
  root.onclick=e=>{
@@ -442,11 +543,64 @@ function startPractice(){
    if(!recBusy()&&matchMedia('(max-width:800px)').matches)showQuickEntry();
   };
  }
- return {tag,tags,open,progress,guide,paint(){
+ // Fully validate the new public snapshot before replacing any live data.
+ // In-progress training, camera sessions and open dialogs keep their state.
+ let pending=null,checking=false,checkedAt=0,readCache=false;
+ const feedURL=new URL('./data/camp.json',document.baseURI);
+ function adopt(){
+  if(!pending||store.current()||store.demo||recBusy()||!$('overlay').hidden)return;
+  live=pending;pending=null;
+  ({players,profiles,teams,through}=live);
+  everyone=players.concat(profiles);
+  roster=new Map(everyone.map(p=>[p.id,p]));canTrain=new Set(players.map(p=>p.id));
+  playersByTag.clear();
+  for(const p of players)playersByTag.set('同练 · '+p.tag,p);
+  player=roster.get(player.id)||players[0];
+  featured=chooseFeatured();searchTerms=terms();
+  $('jersey').removeAttribute('data-hero');rail.replaceChildren();
+  dates();
+  if(ui.page==='camp')view(ranked);
+ }
+ function offer(next){
+  if(!isCampUpdate(next,pending||live))return false;
+  pending=next;adopt();return true;
+ }
+ async function checkCamp(){
+  if(ui.page!=='camp'||document.hidden||checking||!['http:','https:'].includes(feedURL.protocol))return;
+  adopt();
+  if(checkedAt&&Date.now()-checkedAt<15*60000)return;
+  checking=true;
+  try{
+   if(!readCache){
+    readCache=true;
+    try{
+     const last=await (await caches.open('shot-player-data-v1')).match(feedURL.href);
+     if(last?.ok)offer(await last.json());
+    }catch{}
+   }
+   if(!navigator.onLine)return;
+   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
+   try{
+    const r=await fetch(feedURL,{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',signal:controller.signal});
+    if(!r.ok)return;
+    const text=await r.text();if(text.length>1100000)return;
+    const next=JSON.parse(text);
+    if(offer(next)){
+     try{await (await caches.open('shot-player-data-v1')).put(feedURL.href,new Response(text,{headers:{'Content-Type':'application/json'}}))}catch{}
+    }
+    checkedAt=Date.now();
+   }finally{clearTimeout(timer)}
+  }catch{ /* Stay on the last verified snapshot while offline. */ }
+  finally{checking=false}
+ }
+ window.addEventListener('online',()=>{checkedAt=0;checkCamp()});
+ document.addEventListener('visibilitychange',checkCamp);
+ setInterval(checkCamp,15*60000);
+ return {tag,tags,open,progress,guide,board(){ranked=true;go('camp')},paint(){
   root.hidden=ui.page!=='camp';
-  if(!root.hidden){card();mark($('navigation').querySelector('[data-go=train]'),true)}
+  if(!root.hidden){view(ranked);checkCamp();mark($('navigation').querySelector('[data-go=train]'),true)}
   if(ui.page==='train')guide();
- },reset(){player=players[0];size=20;source='all';focus='';back='train'}};
+ },reset(){ranked=false;player=players[0];size=20;source='all';focus='';back='train'}};
 }
 
 function startStudio(){
@@ -634,5 +788,5 @@ function startStudio(){
  }
  // Keep the consent and disabled state visible even if capacity arrives after the camera.
  new MutationObserver(status).observe($('aiEnabled'),{attributes:true,attributeFilter:['disabled']});
- return {paint,depart,reset,status,tab,analysis,emptyLinks,aiLinks,tag:practice.tag,tags:practice.tags,edit:film.edit,openClip:film.openClip};
+ return {paint,depart,reset,status,tab,analysis,board:practice.board,emptyLinks,aiLinks,tag:practice.tag,tags:practice.tags,edit:film.edit,openClip:film.openClip};
 }

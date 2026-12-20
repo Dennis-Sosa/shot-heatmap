@@ -1,6 +1,6 @@
 'use strict';
 /* 每次发布同步修改 index.html 与这里的版本号。仅托管本应用的公开静态内容。 */
-const RELEASE='5.2.1';
+const RELEASE='5.2.2';
 const base=self.registration.scope;
 const prefix='shot-heatmap:'+new URL(base).pathname+':';
 const current=prefix+RELEASE;

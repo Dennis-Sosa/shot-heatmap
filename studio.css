@@ -262,3 +262,54 @@
  .starStats{gap:8px}
  .starStats div+div{padding-left:8px}
 }
+
+/* Independent zone leaders, using the same selected zone as the practice court. */
+#campNav{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#campNav .segmented{background:var(--card);border:1px solid var(--line);padding:4px;gap:4px}
+#campNav button{min-height:35px;padding:0 15px;font-size:14px;font-weight:650}
+#campDates{font-size:13px;color:var(--sub);font-variant-numeric:tabular-nums}
+#zoneBoard{width:min(100%,840px);align-self:center;min-width:0}
+#rankZone{font-size:16px;max-width:54%;padding-inline:12px}
+#rankBrief{background:var(--soft);color:var(--sub);padding:12px 16px;margin-top:14px;font-size:14px;line-height:1.8;border-radius:12px}
+#rankBrief strong,#rankRuleText b{color:var(--ink)}
+#camp #rankRules{border:0;margin:0}
+#camp #rankRules summary{color:var(--orange);min-height:44px}
+#rankRuleText{font-size:14px;line-height:1.65;color:var(--sub);margin:10px 0 17px}
+#rankRuleText p{margin:6px 0}
+#rankRuleText b{display:inline-block;min-width:58px}
+.rankCols{display:grid;grid-template-columns:48px minmax(0,1fr) minmax(98px,18%) minmax(78px,16%);gap:9px;align-items:center;text-align:right;font-variant-numeric:tabular-nums;white-space:normal}
+.rankCols>:first-child{text-align:center}
+.rankCols>:nth-child(2){text-align:left}
+.rankHead{font-size:13px;color:var(--sub);padding:9px 0;border-block:1px solid var(--line)}
+.rankPick{width:100%;padding:12px 0;border-radius:0;border-bottom:1px solid var(--line);font-size:15px;line-height:1.4}
+.rankPick>strong{font-size:17px}
+.rankPick>b{font-size:16px;color:var(--sub)}
+.rankPick:nth-child(-n+3)>b{color:var(--orange)}
+.rankPick small{display:block;color:var(--sub);font-weight:450;font-size:13px;margin-top:3px}
+.rankName{display:flex;align-items:center;gap:13px;font-weight:680;min-width:0;overflow-wrap:anywhere}
+#rankThisZone{color:var(--orange);min-height:44px;padding:0}
+#camp .oldPortrait .starPhoto img{mask-image:linear-gradient(#000 0 70%,transparent 88%)}
+#camp .rosterNote{display:block;margin-top:5px;line-height:1.25;color:#ffdfa2;font-size:12px}
+#camp .rosterNote+.starStats{margin-top:10px}
+@media(hover:hover){.rankPick:hover{background:var(--soft)}}
+@media(max-width:560px){
+ #campNav{gap:4px}
+ #campNav .segmented{flex:1}
+ #campNav button{flex:1;min-width:0;padding:0 8px;font-size:13px}
+ #campDates{font-size:12px}
+ #zoneBoard{padding:14px 12px}
+ #rankBrief{padding:10px;font-size:13px}
+ .rankCols{grid-template-columns:26px minmax(0,1fr) 69px 54px;gap:5px}
+ .rankName{gap:7px}
+ .rankName .starFace{width:36px;height:36px}
+ .rankHead,.rankPick small{font-size:12px}
+ .rankPick{font-size:14px}
+ .rankPick>strong,.rankPick>b{font-size:15px}
+}
+@media(max-width:370px){
+ #campDates{width:100%;text-align:center}
+ .rankName .starFace{width:28px;height:28px}
+ .rankName{gap:4px}
+ .rankCols{grid-template-columns:24px minmax(0,1fr) 62px 48px;gap:4px}
+ .rankPick,.rankPick>strong{font-size:13px}
+}
