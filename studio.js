@@ -181,36 +181,171 @@ function practiceTargets(player,size){
  return zones.sort((a,b)=>b.attempted-a.attempted);
 }
 
+const playersByTag=new Map(campData.players.map(p=>['同练 · '+p.tag,p]));
+function playerForTags(tags){return playersByTag.get(tags?.find(t=>playersByTag.has(t)))}
+
 function startPractice(){
- const {players,season,through}=campData;
+ const {players,profiles,teams,season,through}=campData;
+ const everyone=players.concat(profiles);
+ const canTrain=new Set(players.map(p=>p.id));
  const sizes=[10,20,50];
- let player=players.find(p=>p.id==='3975')||players[0],size=20,focus='',source='all',back='train';
+ const roster=new Map(everyone.map(p=>[p.id,p]));
+ let player=roster.get('3975')||players[0],size=20,focus='',source='all',back='train';
  const root=document.createElement('section');
  root.id='camp';root.hidden=true;root.className='stack';
  $('train').after(root);
- root.innerHTML='<div class="pagetop"><button class="textbtn" id="campBack">'+icon('back')+'返回</button><h1>球星训练</h1><select id="roster" aria-label="选择球星"></select></div>'+
-  '<div class="grid"><div class="stack"><article id="jersey"></article>'+
-  '<article class="card workout"><div class="between"><h2>同款出手分布</h2><div class="segmented" id="targets"></div></div>'+
-  '<div id="drills"></div><button class="btn full primary" id="launchPlan"></button></article></div>'+
-  '<article class="card mapCard"><div class="title"><h2>热区对比</h2><span class="small muted" id="compareBasis"></span></div>'+
-  '<div class="court" id="playerCourt" role="group" aria-label="球星投篮热区"></div><div class="legend">'+legend()+'</div><div id="versus"></div>'+
-  '<details><summary>数据来源与分区</summary><p class="note">射手训练营 · '+season+' 赛季快照，截至 '+through+'。按 ESPN 可定位的运动战出手分配球数，不含罚球。罚球线区域指中投。分区样本量不同，命中率仅供训练参考。</p></details></article></div>';
- for(const p of players)$('roster').add(new Option(p.short+' · '+p.team,p.id));
+ const searchIcon='<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.8"/><path d="m16 16 5 5"/></svg>';
+ root.innerHTML=`<div class="pagetop"><button class="textbtn" id="campBack">${icon('back')}返回</button><h1>球星训练</h1>
+  <button id="roster" aria-haspopup="dialog">${searchIcon}全部球员 <span>${everyone.length}</span></button></div>
+  <div class="grid"><div class="stack">
+   <article class="starCard">
+    <div id="jersey" aria-live="polite"></div>
+    <div class="starShelf"><button class="stepStar" id="prevStars" aria-label="向前浏览球星">${icon('back')}</button>
+     <div id="starRail" role="group" aria-label="推荐球星"></div>
+     <button class="stepStar" id="nextStars" aria-label="向后浏览球星">${icon('next')}</button>
+    </div>
+   </article>
+   <article class="card" id="noWorkout" hidden><h2>暂无同练计划</h2><p class="note">截至 ${through}，没有这名球员可核验的运动战出手位置。请另选一名球员。</p><button class="btn full" id="chooseAnother">选择其他球员</button></article>
+   <article class="card workout"><div class="between"><h2>同款出手分布</h2><div class="segmented" id="targets"></div></div>
+   <p id="fewAttempts" class="note" hidden></p><div id="drills"></div><button class="btn full primary" id="launchPlan"></button></article></div>
+   <article class="card mapCard"><div class="title"><h2>热区对比</h2><span class="small muted" id="compareBasis"></span></div>
+   <div class="court" id="playerCourt" role="group" aria-label="球星投篮热区"></div><div class="legend">${legend()}</div><div id="versus"></div>
+   <details><summary>数据来源与分区</summary><p class="note">射手训练营 · ${season} 赛季，截至 ${through}。球队、号码与数据均按该日快照展示。出手分布只含可定位的运动战投篮，罚球线指中投。不同区域的样本量有差异。</p>
+   <p class="note">球员照片来自 ESPN 与 NBA，队徽来自 ESPN。照片可能随赛季更新，离线时显示球队配色与球衣号码。</p></details></article></div>`;
  $('targets').innerHTML=sizes.map(n=>'<button data-size="'+n+'">'+n+' 球</button>').join('');
- function shirt(p){
-  return '<svg viewBox="0 0 180 192" aria-hidden="true"><defs><linearGradient id="thread" x2="1" y2=".5"><stop stop-color="#18253f"/><stop offset=".25" stop-color="#335bad"/><stop offset=".55" stop-color="#234284"/><stop offset=".88" stop-color="#162e5c"/><stop offset="1" stop-color="#3559ac"/></linearGradient><pattern id="mesh" width="3" height="3" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".67" fill="#06162c" opacity=".6"/></pattern><path id="kit" d="M56 8L30 18Q35 68 13 73L19 178Q91 187 161 178L167 73Q145 68 150 18L124 8Q90 38 56 8Z"/></defs>'+
-   '<use href="#kit" fill="url(#thread)" stroke="#0e1c31" stroke-width="3"/><use href="#kit" fill="url(#mesh)"/>'+
-   '<path d="M29 19Q36 62 14 73M151 19Q144 62 166 73M56 9Q90 39 124 9" stroke="#ffc652" fill="none" stroke-width="6"/>'+
-   '<path d="M35 18Q42 68 14 79M145 18Q138 68 166 79M51 11Q90 49 129 11M20 170Q90 178 160 170" stroke="#fff" fill="none" stroke-width="2"/>'+
-   '<path fill="#0a162d" opacity=".42" d="M13 78l12 98h8l-7-91 16 50L30 80ZM167 78l-12 98h-8l7-91-17 50 13-55Z"/>'+
-   '<g font-family="Arial,sans-serif" font-weight="900" text-anchor="middle"><text x="90" y="60" font-size="14" fill="#fff" letter-spacing="1" textLength="'+Math.min(96,p.back.length*11)+'" lengthAdjust="spacingAndGlyphs">'+p.back+'</text><text x="90" y="139" font-size="80" fill="#ffce58" stroke="#fff" stroke-width="1.5">'+p.no+'</text></g></svg>';
+ // Use the ESPN athlete IDs from the same box scores as the shot snapshot.
+ const asset=(path,w)=>'https://a.espncdn.com/'+(w?'combiner/i?img=/'+path+'&w='+w:path);
+ const head=(p,w)=>p.nbaId?'https://cdn.nba.com/headshots/nba/latest/'+(w?'260x190':'1040x760')+'/'+p.nbaId+'.png':asset('i/headshots/nba/players/full/'+p.id+'.png',w);
+ const logo=(p,w)=>asset('i/teamlogos/nba/500/'+p.team.toLowerCase()+'.png',w);
+ const palette=p=>'--kit:'+teams[p.team].main+';--trim:'+teams[p.team].alt;
+ const portrait=p=>`<span class="starFace" aria-hidden="true"><span>${p.no}</span><img alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" ${p.nbaId?'':'crossorigin="anonymous"'} src="${head(p,160)}"></span>`;
+ function imageFallback(e){
+  const img=e.target;
+  if(!(img instanceof HTMLImageElement))return;
+  const parent=img.parentElement;
+  if(!parent||!parent.matches('.starFace,.starPhoto,.teamLogo'))return;
+  const data=img.closest('[data-star],[data-hero]')?.dataset;
+  const p=roster.get(data?.star||data?.hero);
+  if(!p)return;
+  if(!img.dataset.retried){
+   img.dataset.retried='1';
+   img.src=parent.matches('.teamLogo')?logo(p):head(p,parent.matches('.starPhoto')?160:0);
+  }else{
+   parent.classList.add('noImage');img.remove();
+  }
  }
+ root.addEventListener('error',imageFallback,true);
+ // The jersey stays visible even when a player photo is unavailable.
+ function shirt(p){
+  return `<svg class="teamKit" viewBox="0 0 100 116" aria-hidden="true">
+   <path d="M32 5 13 12Q17 39 4 44L9 108Q50 113 91 108L96 44Q83 39 87 12L68 5Q50 20 32 5Z" fill="var(--kit)" stroke="#ffffffac" stroke-width="2.6"/>
+   <path d="M14 13Q18 40 5 45M86 13Q82 40 95 45M32 7Q50 23 68 7" stroke="var(--trim)" fill="none" stroke-width="6"/>
+   <path d="M19 11Q23 40 6 50M81 11Q77 40 94 50M28 9Q50 31 72 9M10 103Q50 108 90 103" stroke="#fff" opacity=".85" fill="none" stroke-width="2"/>
+   <path d="M6 48 10 106 19 107 13 59 23 84 16 48M94 48 90 106 81 107 87 59 77 84 84 48" fill="#000" opacity=".19"/>
+   <g text-anchor="middle" font-family="Arial, sans-serif" font-weight="900" fill="white">
+    <text x="50" y="43" font-size="12" letter-spacing=".7" textLength="${Math.min(62,p.back.length*8)}" lengthAdjust="spacingAndGlyphs">${p.back}</text>
+    <text x="50" y="89" font-size="49" stroke="var(--trim)" stroke-width="2.6" paint-order="stroke">${p.no}</text>
+   </g></svg>`;
+ }
+ $('chooseAnother').onclick=()=>$('roster').click();
+ const rail=$('starRail');
+ const featured=[...new Set(['3975','3945274','3202','6475','3992',...players.slice(0,20).map(p=>p.id)])].map(id=>roster.get(id)).filter(Boolean);
+ function railButton(p){
+  return `<button class="quickStar" style="${palette(p)}" data-star="${p.id}" aria-label="${p.cn}，${teams[p.team].cn}" aria-pressed="false">${portrait(p)}<span>${p.short}</span></button>`;
+ }
+ function railEdges(){
+  $('prevStars').disabled=rail.scrollLeft<1;
+  $('nextStars').disabled=rail.scrollWidth-rail.clientWidth-rail.scrollLeft<2;
+ }
+ rail.onscroll=railEdges;
+ new ResizeObserver(railEdges).observe(rail);
+ for(const [id,dir] of [['prevStars',-1],['nextStars',1]]){
+  $(id).onclick=()=>rail.scrollBy({left:dir*rail.clientWidth*.82,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+ }
+ function highlight(){
+  if(!rail.childElementCount)rail.innerHTML=featured.map(railButton).join('');
+  rail.querySelector('[data-extra]')?.remove();
+  let button=rail.querySelector('[data-star="'+player.id+'"]');
+  if(!button){
+   rail.insertAdjacentHTML('afterbegin',railButton(player));button=rail.firstElementChild;button.dataset.extra='1';
+  }
+  for(const b of rail.children)mark(b,b===button);
+  const r=rail.getBoundingClientRect(),pos=button.getBoundingClientRect();
+  if(pos.left<r.left||pos.right>r.right)rail.scrollLeft+=pos.left-r.left-(r.width-pos.width)/2;
+  railEdges();
+ }
+ function showPlayer(t){
+  const el=$('jersey');
+  if(el.dataset.hero===player.id)return;
+  const p=player,team=teams[p.team];
+  el.dataset.hero=p.id;
+  el.style.setProperty('--kit',team.main);el.style.setProperty('--trim',team.alt);
+  el.innerHTML=`<div class="starCopy">
+    <div class="starTeam"><span class="teamLogo"><img alt="" referrerpolicy="no-referrer" crossorigin="anonymous" src="${logo(p,80)}"></span>${team.cn}<span class="starNo">#${p.no}</span></div>
+    <h2 class="${p.cn.length>8?'longName':''}">${p.cn}</h2><p class="englishName">${p.en}</p>
+    <div class="starStats" ${t.attempted?"":"hidden"}><div><b>${pct(t.rate)}</b><span>运动战命中率</span></div><div><b>${t.made}<small> / ${t.attempted}</small></b><span>命中 / 出手</span></div></div>
+   </div>
+   <div class="starPhoto" aria-hidden="true"><strong>${p.no}</strong><img alt="" decoding="async" fetchpriority="high" referrerpolicy="no-referrer" ${p.nbaId?'':'crossorigin="anonymous"'} src="${head(p)}">${shirt(p)}</div>`;
+  highlight();
+ }
+ function choose(id){
+  if(!roster.has(id))return;
+  player=roster.get(id);focus='';card();
+ }
+ rail.onclick=e=>{
+  const b=e.target.closest('[data-star]');
+  if(b)choose(b.dataset.star);
+ };
+ const normalize=s=>s.normalize('NFD').replace(/[\u0300-\u036f\s.'’·-]/g,'').toLowerCase();
+ const searchTerms=new Map(everyone.map(p=>[p.id,normalize([p.cn,p.en,p.short,p.back,p.team,teams[p.team].code,teams[p.team].cn].join(' '))]));
+ $('roster').onclick=()=>{
+  dialog('选择球星',`<div id="starFinder"><div class="finderTools">
+   <label>${searchIcon}<input id="starQuery" type="search" autocomplete="off" aria-label="搜索球员、球队或号码" placeholder="球员、球队或号码"></label>
+   <select id="starTeam" aria-label="按球队筛选"><option value="">所有球队</option></select></div>
+   <p id="starCount" aria-live="polite"></p><div id="starResults" role="group" aria-label="可选球员"></div></div>`);
+  const list=$('starResults'),input=$('starQuery'),team=$('starTeam');
+  for(const code of Object.keys(teams).sort())team.add(new Option(teams[code].cn,code));
+  list.addEventListener('error',imageFallback,true);
+  let matches,shown;
+  function more(){
+   list.querySelector('.showPlayers')?.remove();
+   const next=matches.slice(shown,shown+40);
+   shown+=next.length;
+   list.insertAdjacentHTML('beforeend',next.map(p=>`<button class="starResult" data-star="${p.id}" style="${palette(p)}" aria-pressed="${p===player}">
+    ${portrait(p)}<span><b>${p.cn}</b><small>${teams[p.team].cn} · #${p.no}${canTrain.has(p.id)?'':' · 仅看资料'}</small></span>
+    ${p===player?icon('check'):''}${shirt(p)}</button>`).join(''));
+   if(matches.length>shown)list.insertAdjacentHTML('beforeend','<button class="showPlayers btn full">查看更多球员</button>');
+  }
+  function filter(){
+   const q=normalize(input.value),num=/^#?(\d{1,2})$/.exec(q);
+   matches=everyone.filter(p=>(!team.value||p.team===team.value)&&
+    (num?p.no===num[1]||(!q.startsWith('#')&&searchTerms.get(p.id).includes(q)):searchTerms.get(p.id).includes(q)));
+   $('starCount').textContent=matches.length+' 名球员 · '+matches.filter(p=>canTrain.has(p.id)).length+' 人可同练';
+   list.replaceChildren();shown=0;
+   if(matches.length)more();
+   else list.innerHTML='<p class="emptyStars">没有匹配的球员，请更换关键词或球队。</p>';
+   list.scrollTop=0;
+  }
+  list.onclick=e=>{
+   if(e.target.closest('.showPlayers')){more();return}
+   const b=e.target.closest('[data-star]');if(!b)return;
+   closeDialog();choose(b.dataset.star);
+  };
+  input.oninput=team.onchange=filter;filter();
+  if(matchMedia('(pointer:fine)').matches)input.focus();
+ };
  function card(){
+  const available=canTrain.has(player.id);
+  $('noWorkout').hidden=available;
+  root.querySelector('.workout').hidden=!available;
+  root.querySelector('.mapCard').hidden=!available;
+  if(!available){showPlayer({attempted:0,made:0,rate:null});return}
   const zones=practiceTargets(player,size);
   const t=store.totals(zones),hot=zones.find(z=>z.id===focus)||zones[0];
   focus=hot.id;
-  $('roster').value=player.id;
-  $('jersey').innerHTML='<div><small>'+season+'　/　'+player.team+'</small><h2>'+player.cn+'</h2><b>'+pct(t.rate)+'</b><span>运动战命中率</span><p>'+t.attempted+' 投　'+t.made+' 中</p></div>'+shirt(player);
+  showPlayer(t);
+  $('fewAttempts').hidden=t.attempted>=10;
+  $('fewAttempts').textContent='仅有 '+t.attempted+' 次可定位出手，分区比例仅供参考。';
   for(const b of $('targets').children)mark(b,+b.dataset.size===size);
   $('drills').innerHTML=zones.filter(z=>z.target).map(z=>'<button data-drill="'+z.id+'" aria-pressed="'+(z.id===focus)+'">'+z.label+'<i><em style="width:'+z.target/zones[0].target*100+'%"></em></i><b>'+z.target+' 球</b></button>').join('');
   const active=get(store.current()?.id);
@@ -230,7 +365,6 @@ function startPractice(){
   focus=zone;go('camp');
  }
  $('campBack').onclick=()=>go(back);
- $('roster').onchange=e=>{player=players.find(p=>p.id===e.target.value);focus='';card()};
  root.onclick=e=>{
   const d=e.target.closest('[data-zone],[data-size],[data-drill]')?.dataset;
   if(!d)return;
@@ -243,7 +377,7 @@ function startPractice(){
  function get(sid){
   if(!sid||store.demo)return null;
   const t=store.rows(sid).find(r=>r.tags?.some(a=>a.startsWith('同练 · ')))?.tags;
-  let p=players.find(x=>t?.includes('同练 · '+x.short)),n=sizes.find(x=>t?.includes('目标 '+x+' 球'));
+  let p=playerForTags(t),n=sizes.find(x=>t?.includes('目标 '+x+' 球'));
   if(!p||!n)try{
    const ref=JSON.parse(localStorage.getItem(pointer(sid)));
    p=players.find(x=>x.id===ref?.id);n=ref?.n;
@@ -252,7 +386,7 @@ function startPractice(){
  }
  function tags(sid){
   const a=get(sid);
-  return a?['同练 · '+a.p.short,'目标 '+a.n+' 球']:[];
+  return a?['同练 · '+a.p.tag,'目标 '+a.n+' 球']:[];
  }
  function tag(values){
   const add=tags(store.current()?.id);
@@ -279,6 +413,7 @@ function startPractice(){
   ui.scope='current';
  }
  $('launchPlan').onclick=()=>attempt(()=>{
+  if(!canTrain.has(player.id))return;
   if(!store.ready)return notify('请先回到个人资料库，并允许本机保存。');
   const s=store.current(),a=get(s?.id);
   if(a?.p.id===player.id&&a.n===size){
@@ -474,7 +609,7 @@ function startStudio(){
    if(ui.session)return;
    const kinds=new Map();
    for(const row of store.rows()){
-    const p=campData.players.find(x=>row.tags?.includes('同练 · '+x.short));
+    const p=playerForTags(row.tags);
     if(p)kinds.set(row.sessionId,p.short+'同练');
     else if(!kinds.has(row.sessionId)){
      if(row.tags?.includes('AI 判球'))kinds.set(row.sessionId,'AI 复盘');

@@ -10,7 +10,7 @@
 #train .banner .art{filter:saturate(1.2);opacity:1}
 #train .banner:after{background:linear-gradient(100deg,#0b1722 8%,#0b1722ce 47%,#0b172214),linear-gradient(0deg,#0b1722 0%,#0b172274 55%,transparent)}
 #train .status.live{color:var(--mint);border-color:#74edbd55}
-#train .stat b,#markScore,#filmTime,#jersey b,#tallyScore{font-variant-numeric:tabular-nums;letter-spacing:-.045em;font-weight:850}
+#train .stat b,#markScore,#filmTime,#tallyScore{font-variant-numeric:tabular-nums;letter-spacing:-.045em;font-weight:850}
 #train #liveRate{color:#ff8d56}
 #train .stat span{font-weight:550;color:#c1ced9}
 #train .dayGoal{color:#b4c9d6}
@@ -86,18 +86,6 @@
 #points button[aria-pressed=true],#drills button[aria-pressed=true]{color:var(--orange);background:var(--wash);border-radius:9px;border-color:transparent}
 #tallyScore{display:block;text-align:center;font-size:52px;padding:20px 0}
 #tally .flowLinks button{min-height:105px;font-size:24px}
-#jersey{isolation:isolate;border-radius:var(--rad);overflow:hidden;position:relative;background:linear-gradient(115deg,#0b1723 24%,#163263 81%);color:#fff;padding:20px 6%;min-height:183px;display:flex;align-items:center}
-#jersey:before,#jersey:after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(116deg,transparent 55%,#ffa62f 55% 57%,transparent 57% 59%,#ffbb38 59% 86%,transparent 86% 88%,#fff5 88% 89%,transparent 89%)}
-#jersey:after{background:radial-gradient(#ffffff40 .85px,transparent 1px) 0 0/6px 6px;mask-image:linear-gradient(90deg,transparent 18%,#000)}
-#jersey svg{position:absolute;height:93%;width:46%;right:2%;top:5%;transform:rotate(9deg);filter:drop-shadow(3px 8px 6px #0007);z-index:-1}
-#jersey h2{font-size:clamp(18px,5vw,25px);line-height:1.22;max-width:10em;margin:6px 0 11px;font-weight:800}
-#jersey small,#jersey span,#jersey p{font-size:12px;color:#d3e1ef}
-#jersey small{font-weight:700;letter-spacing:1px;color:#ffc353}
-#jersey b{font-size:33px;margin-right:6px}
-#jersey p{margin:3px 0 0}
-#camp .pagetop{gap:7px}
-#camp .pagetop h1{font-size:19px;margin-right:auto}
-#roster{max-width:44%;min-width:0}
 #drills{margin:12px 0}
 #drills button{min-height:39px;font-size:14px;font-weight:550}
 #drills i,#planBar i{flex:1;max-width:51%;background:var(--soft);height:6px;display:block;border-radius:9px;overflow:hidden}
@@ -118,7 +106,9 @@
  #train .banner .art{right:6%;top:-15%;height:165%}
  #mainActions{padding:9px 24px 20px}
  #camp .grid{grid-template-columns:.93fr 1.07fr}
- #drills button{min-height:42px}
+ #drills{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:14px}
+ #drills button{min-height:48px}
+ #drills i{max-width:36%}
  #filmTabs{max-width:565px}
  #video #capturePanel{grid-template-columns:1.5fr 1fr}
  #video #capturePanel>*{min-width:0;width:100%}
@@ -152,7 +142,6 @@
  #camp .workout h2{font-size:14px}
  #planBar button,#filmEditor .shuttle button{font-size:12px}
  #filmEditor .shuttle button{padding-inline:8px}
- #jersey h2{max-width:8.3em}
 }
 #videoTip .aim{display:block;margin:0 auto 7px;width:min(68%,220px);height:auto;max-height:124px}
 #video #videoTip #tipText{display:block;font-size:15px}
@@ -168,22 +157,108 @@
 .filmLine .icon:last-child{color:var(--dim)}
 .filmLine small{display:block;color:var(--sub);font-size:12px;font-weight:450;margin-top:3px}
 #sessionRelated #finishFilm{background:var(--ink);color:var(--card)}
-#jersey svg{z-index:0}
 #shotRun button:before{display:block;font-size:10px;line-height:1.2}
 #shotRun button.in:before{content:"中"}
 #shotRun button.out:before{content:"失"}
-#jersey>div{z-index:1;max-width:57%}
-#jersey b{font-weight:750}
-#jersey span{white-space:nowrap}
 #camp details[open] summary{padding-bottom:0}
 #camp #drills button{border-radius:8px;border-top:0}
 #timeStats details summary{cursor:pointer;font-size:13px;color:var(--sub);padding:12px 0 0}
 @media (max-width:800px){
  #train .banner .art{right:-34px}
  #videoTip .aim{max-height:76px}
- #jersey h2{font-size:clamp(16px,5vw,24px)}
- #jersey b{font-size:29px}
- #jersey span{font-size:11px}
  #video #videoTip{padding:10px}
 }
-@media(max-width:359px){#jersey span{display:block}#jersey b{font-size:25px}}
+
+/* Player identity uses a single dated snapshot for number, jersey and team. */
+#camp .grid>*{min-width:0}
+#camp .pagetop{gap:8px;flex-wrap:nowrap}
+#camp .pagetop h1{margin-right:auto;font-size:21px}
+#roster{background:var(--card);border:1px solid var(--line);padding:0 13px;min-height:42px;border-radius:12px;font-size:14px;font-weight:650;gap:7px}
+#roster .icon{width:17px}
+#roster span{color:var(--sub);font:600 13px var(--digits);margin-left:1px}
+.starCard{overflow:hidden;border-radius:var(--rad);color:white;background:var(--night);box-shadow:var(--shadow);container-type:inline-size}
+#jersey{isolation:isolate;overflow:hidden;position:relative;min-height:clamp(184px,46cqw,231px);display:flex;align-items:center;background:var(--kit)}
+#jersey:before,#jersey:after{content:"";position:absolute;inset:0;z-index:-1}
+#jersey:before{background:linear-gradient(113deg,transparent 0 55%,var(--trim) 55.2% 57%,transparent 57.2% 59%,var(--trim) 59.2% 85%,transparent 85.2% 87%,var(--trim) 87.2% 88%,transparent 88.2%)}
+#jersey:after{background:linear-gradient(100deg,#071321f5 0%,#071422a8 41%,#07142212 75%),linear-gradient(0deg,#0916237a,transparent 35%),radial-gradient(#ffffff40 .8px,transparent 1px) 0 0/5px 5px}
+.starCopy{position:relative;z-index:1;padding:clamp(16px,5cqw,25px) 0 clamp(15px,5cqw,25px) 5%;width:60%;text-shadow:0 1px 5px #09152950}
+.starTeam{display:flex;align-items:center;gap:6px;font-weight:650;font-size:clamp(12px,3.65cqw,15px);line-height:1.3;white-space:nowrap}
+.teamLogo{display:grid;place-items:center;width:clamp(25px,7.7cqw,35px);aspect-ratio:1;flex:none;border-radius:50%;background:#fff;box-shadow:0 1px 5px #00102930}
+.teamLogo img{width:90%;display:block}
+.teamLogo.noImage{background:linear-gradient(120deg,var(--kit) 48%,var(--trim) 49%);border:2px solid white}
+.starNo{font-family:var(--digits);color:#eef5ffbc;letter-spacing:.03em}
+#jersey h2{display:block;max-width:100%;font-size:clamp(20px,6.15cqw,31px);line-height:1.24;margin:clamp(10px,3.8cqw,19px) 0 2px;font-weight:800;text-wrap:balance;letter-spacing:-.035em}
+#jersey h2.longName{font-size:clamp(17px,4.7cqw,24px)}
+.englishName{font:550 clamp(12px,3.5cqw,15px)/1.4 var(--digits);color:#e5ecf7d6;text-wrap:balance}
+.starStats{display:flex;gap:clamp(9px,3.7cqw,22px);align-items:stretch;margin-top:clamp(13px,4.5cqw,22px)}
+.starStats div{display:grid;gap:3px;align-content:end}
+.starStats div+div{border-left:1px solid #ffffff40;padding-left:clamp(9px,3.7cqw,22px)}
+#jersey .starStats b{font:750 clamp(22px,6.45cqw,32px)/1.05 var(--digits);letter-spacing:-.045em;white-space:nowrap;font-variant-numeric:tabular-nums}
+#jersey .starStats div+div b{font-size:clamp(18px,5.1cqw,26px)}
+.starStats small{font-size:.76em;font-weight:500;letter-spacing:-.02em;color:#f1f6ffdb}
+.starStats span{font-size:clamp(11px,3cqw,13px);color:#d2deec}
+.starPhoto{position:absolute;right:0;top:0;width:48%;height:100%;pointer-events:none}
+.starPhoto strong{position:absolute;font:italic 1000 43cqw/.87 Arial,sans-serif;color:transparent;-webkit-text-stroke:1px #fff6;right:8%;top:5%;letter-spacing:-.08em}
+.starPhoto img{display:block;position:absolute;left:50%;bottom:-1px;height:96%;width:151%;object-fit:cover;object-position:50% 0;transform:translateX(-50%);filter:drop-shadow(-4px 4px 10px #07111f40);mask-image:linear-gradient(90deg,transparent 0%,#000 26%)}
+.teamKit{display:block;flex:none;filter:drop-shadow(0 2px 3px #07101e35)}
+.starPhoto .teamKit{position:absolute;right:6%;bottom:6%;width:clamp(40px,13cqw,64px);transform:rotate(7deg);filter:drop-shadow(0 3px 5px #06152ba8)}
+.starPhoto.noImage .teamKit{width:82%;height:90%;right:9%;bottom:4%}
+.starShelf{display:flex;align-items:center;padding:0 6px;background:linear-gradient(#ffffff08,transparent);border-top:1px solid #ffffff0d}
+.stepStar{color:#ced9e8;padding:0;width:30px;min-height:60px;flex:none}
+.stepStar:disabled{opacity:.28}
+#starRail{display:flex;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain;scroll-snap-type:x proximity;gap:4px;padding:11px 0 10px;flex:1;min-width:0}
+#starRail::-webkit-scrollbar{display:none}
+.quickStar{display:flex;flex-direction:column;gap:5px;flex:0 0 calc((100% - 20px)/6);min-width:59px;padding:0 1px;line-height:1.4;font-size:12px;color:#c2cfdf;scroll-snap-align:start}
+.quickStar>span:last-child{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+#fewAttempts{margin-top:10px}
+.quickStar:focus-visible{outline-offset:-1px}
+.quickStar.active{color:#fff;font-weight:750}
+.starFace{width:46px;height:46px;border-radius:50%;overflow:hidden;position:relative;display:grid;place-items:center;background:linear-gradient(140deg,var(--kit),#1f2f46);color:white;flex:none}
+.starFace:before{content:"";background:var(--trim);width:46%;height:115%;transform:skew(-24deg);position:absolute;right:10%;opacity:.68}
+.starFace img{position:absolute;height:98%;bottom:0;left:50%;transform:translateX(-50%);max-width:none;width:auto}
+.starFace span{display:none;font:800 20px/1 var(--digits);text-shadow:0 1px 4px #050c1d;z-index:1}
+.starFace.noImage span{display:block}
+.quickStar .starFace{width:clamp(38px,11.3cqw,48px);height:auto;aspect-ratio:1;margin:3px 0;outline:1px solid #ffffff26}
+.quickStar.active .starFace{outline:2px solid var(--trim);outline-offset:2px;box-shadow:0 0 0 3px #ffffff80}
+.quickStar:hover .starFace{outline-color:#fff}
+.dialog:has(#starFinder){width:min(740px,100%);max-width:740px;display:flex;flex-direction:column;height:min(80dvh,710px);overflow:hidden}
+#starFinder{display:flex;flex-direction:column;min-height:0;flex:1}
+.finderTools{display:flex;gap:9px}
+.finderTools label{display:flex;align-items:center;flex:1;position:relative;min-width:0}
+.finderTools .icon{position:absolute;left:12px;color:var(--sub);width:17px;pointer-events:none}
+.finderTools input{width:100%;padding-left:36px;background:var(--soft);border:1px solid var(--line);font-size:16px}
+.finderTools select{max-width:39%;font-size:15px}
+#starCount{color:var(--sub);font-size:13px;margin:12px 0 8px}
+#starResults{display:grid;align-content:start;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 12px;min-height:0;overflow:auto;overscroll-behavior:contain;padding:5px 3px 10px;scrollbar-width:thin}
+.starResult{padding:9px 10px;display:flex;align-items:center;gap:12px;min-width:0;min-height:69px;text-align:left;white-space:normal;border:1px solid transparent;border-radius:13px}
+.starResult[aria-pressed=true]{border-color:var(--border);background:var(--soft)}
+.starResult:focus-visible{outline-offset:-2px}
+.starResult>span:nth-child(2){flex:1;min-width:0;line-height:1.35}
+.starResult b,.starResult small{display:block}
+.starResult b{font-size:15px;font-weight:670;text-wrap:balance}
+.starResult small{color:var(--sub);font-size:13px;margin-top:4px}
+.starResult .teamKit{width:36px}
+.starResult .icon{width:18px;color:var(--orange)}
+.showPlayers{grid-column:1/-1}
+#noWorkout p{margin:12px 0}
+#noWorkout .btn{background:var(--soft)}
+.emptyStars{grid-column:1/-1;text-align:center;padding:32px 0;color:var(--sub)}
+@media(hover:hover){.starResult:hover,#roster:hover{background:var(--soft)}}
+@media(max-width:680px){
+ #starResults{grid-template-columns:minmax(0,1fr)}
+ #starFinder .finderTools select{width:34%;padding-inline:7px}
+ .dialog:has(#starFinder){height:86dvh}
+}
+@container(max-width:429px){
+ .stepStar{width:25px}
+ .starShelf{padding-inline:2px}
+ .quickStar{flex-basis:calc((100% - 16px)/5);min-width:49px}
+ #starRail{padding:9px 0 8px}
+}
+@container(max-width:345px){
+ .quickStar{flex-basis:calc((100% - 12px)/4)}
+ .starPhoto img{height:91%;width:170%;left:54%}
+ .starTeam{font-size:11px;gap:4px}
+ .starStats{gap:8px}
+ .starStats div+div{padding-left:8px}
+}
