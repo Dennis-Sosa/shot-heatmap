@@ -26,7 +26,7 @@ function trainingReport(doc,db){
    pending:all.filter(r=>r.pending).length};
 }
 
-function mergeReview(db,now,doc){
+function mergeReview(db,now,doc,plan=[]){
  const sid=doc.sessionId, rows=scoredShots(doc), stamp=new Date(now).toISOString();
  const existing=db.shots.filter(r=>r.sessionId===sid);
  const index=new Map(db.shots.map(r=>[r.id,r]));
@@ -56,7 +56,7 @@ function mergeReview(db,now,doc){
    continue;
   }
   const fields={attempted:1,made:s.made,zoneId:s.zoneId,deletedAt:null,
-   tags:['AI 判球','第'+s.segment+'段',s.timeSec.toFixed(3)+'秒',s.original===null?'人工补录':s.review?'人工复核':'自动判定']};
+   tags:['AI 判球',...plan,'第'+s.segment+'段',s.timeSec.toFixed(3)+'秒',s.original===null?'人工补录':s.review?'人工复核':'自动判定']};
   if(!row)db.shots.push({id:s.id,sessionId:sid,createdAt:new Date(s.absoluteMs).toISOString(),
    recordedAt:new Date(s.absoluteMs).toISOString(),elapsedMs:s.elapsedMs,rpe:null,updatedAt:stamp,...fields});
   else if(row.deletedAt||row.made!==s.made||row.zoneId!==s.zoneId||row.tags.at(-1)!==fields.tags.at(-1))
@@ -77,7 +77,7 @@ function startReview(){
   const enabled=value?.enabled&&value.remaining>0;
   $('aiEnabled').disabled=!enabled;
   if(!enabled)$('aiEnabled').checked=false;
-  $('aiQuota').textContent=enabled?'剩余 '+value.remaining+' 次。录制前勾选，试拍会在约 '+Math.min(29,value.maxMs/1000)+' 秒自动停止。':
+  $('aiQuota').textContent=enabled?'剩余 '+value.remaining+' 次。录制前勾选，录像会在约 '+Math.min(29,value.maxMs/1000)+' 秒自动停止。':
    value?.enabled?'试跑次数已用完，仍可上传及复核。':'自动判球尚未启用，仍可正常录像上传。';
   $('aiRetry').disabled=!enabled;
   $('aiMark').disabled=!enabled;
@@ -139,6 +139,10 @@ function startReview(){
    const id=list.find(x=>x.sessionId===(wanted||picker.value))?.sessionId||list[0]?.sessionId;
    picker.replaceChildren(...list.map(x=>new Option(when(+x.startedAt,true)+' · '+x.count+' 段 · '+states[x.state],x.sessionId)));
    picker.hidden=!id;
+   if(wanted&&wanted!==id){
+    stop();doc=null;picker.selectedIndex=-1;$('aiDetails').hidden=true;
+    note('没有找到本场判球记录，请刷新或选择其他场次。');return;
+   }
    if(!id){
     stop();doc=null;$('aiDetails').hidden=true;
     note('还没有云端判球记录。录制前勾选授权，上传后将在这里显示结果。');return;
@@ -210,6 +214,7 @@ function startReview(){
  }
  function detail(){
   const z=report.zones.find(z=>z.id===zone);
+  window.studio?.aiLinks(doc.sessionId,zone||report.weak?.id||report.misses?.id);
   $('aiZoneDetails').textContent=z?z.name+' · '+rate(z)+'　再点一次查看全部':'点选热区查看该区出手';
  }
  function filtered(){
@@ -399,6 +404,7 @@ function startReview(){
   downloadBlob(new Blob([lines.join('\n')],{type:'text/plain;charset=utf-8'}),'训练报告-'+localDate(doc.clips[0].startedAt)+'.txt');
  };
  async function open(id,shotId){
+  if(window.studio&&!studio.tab('review'))return;
   if(ui.page!=='video')go('video');
   await refresh(id);
   if(shotId&&id===doc?.sessionId&&report){

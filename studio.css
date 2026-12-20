@@ -1,0 +1,189 @@
+/* The scoreboard and capture deck use the same contrast in both themes. */
+:root {--night:#0b1722;--mint:#7bf0c4;--flame:#ff7737;--shadow:0 4px 15px #152b4710;--rad:17px}
+:root:not([data-mode=dark]){--bg:#edf1f4;--soft:#edf2f5;--line:#dce4ec}
+:root[data-mode=dark]{--bg:#07121b;--card:#111e29;--soft:#1a2b39;--line:#253c4c;--border:#344c5b}
+.topbar,.bar{background:var(--night)}
+.topbar .brand{font-weight:850;letter-spacing:-.4px}
+.brand small{font-weight:550;font-size:.78em;opacity:.7}
+.topbar #settings,.topbar .rule{display:none}
+#train .banner{background:linear-gradient(100deg,#0b1722,#192f43);box-shadow:none}
+#train .banner .art{filter:saturate(1.2);opacity:1}
+#train .banner:after{background:linear-gradient(100deg,#0b1722 8%,#0b1722ce 47%,#0b172214),linear-gradient(0deg,#0b1722 0%,#0b172274 55%,transparent)}
+#train .status.live{color:var(--mint);border-color:#74edbd55}
+#train .stat b,#markScore,#filmTime,#jersey b,#tallyScore{font-variant-numeric:tabular-nums;letter-spacing:-.045em;font-weight:850}
+#train #liveRate{color:#ff8d56}
+#train .stat span{font-weight:550;color:#c1ced9}
+#train .dayGoal{color:#b4c9d6}
+#train .dayGoal .icon:first-child{color:var(--mint)}
+#train .sessionBtns button{border-radius:12px}
+#mainActions{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;background:#0b1722;padding:10px 18px 15px;border-radius:0 0 var(--rad) var(--rad);margin-top:calc(-1 * var(--gap))}
+#train .banner{border-radius:var(--rad) var(--rad) 0 0;border-bottom:none}
+#mainActions button,#mainActions #iosQuick{width:auto;min-width:0;margin:0;min-height:49px;padding:0 5px;display:flex;align-items:center;justify-content:center;border:1px solid #ffffff1c;gap:7px;border-radius:12px;font-size:15px;font-weight:650;background:linear-gradient(120deg,#1d3446,#172a39);color:#f5fbff}
+#mainActions button .icon,#mainActions #iosQuick .icon{color:var(--mint);height:21px;width:21px;flex-shrink:0}
+#mainActions #toFilm{background:linear-gradient(130deg,#562d27,#352525);border-color:#ff874455}
+#mainActions #toFilm .icon{color:#ff844f}
+#mainActions #toCamp .icon{color:#ffc558}
+#mainActions button:active{transform:scale(.97)}
+#train .detailCard:has(#undo:disabled){display:none}
+#train .mapCard .title h2,.workout h2{font-weight:750}
+#zoneStrip #zoneNumbers{font-size:12px;font-weight:500}
+#train .zone:not(.selected):not(.scored){background:#0b172292;border:1px solid #ffffff15}
+.flowLinks{display:flex;align-items:stretch;gap:9px;flex-wrap:wrap}
+.flowLinks:empty{display:none}
+.flowLinks button{flex:1 1 auto;min-height:44px;padding-inline:9px}
+#analysisActions,#aiLinks{margin-top:10px}
+#sessionRelated button,#emptyActions button,#libraryActions button{background:var(--card)}
+#sessionRelated .icon,#analysisActions .icon,#emptyActions .icon,#libraryActions .icon{color:var(--orange)}
+#video details,#camp details{border-top:1px solid var(--line);margin-top:12px}
+#video summary,#camp summary{cursor:pointer;font-weight:600;font-size:14px;color:var(--sub);padding:14px 0;line-height:1.35}
+#video .guideCard{margin:0;padding-block:2px}
+#video #uploadSetup{border:0;margin:0}
+#video #policyName{padding:3px 0 9px;color:var(--ink);font-weight:700;font-size:16px}
+#video .videoSettings .note{font-size:13px;margin-top:6px;line-height:1.5}
+#video .videoSettings .note:empty,#video .note:empty{display:none}
+#video .aiChoice{padding:11px 0 1px;margin:0;font-weight:650;font-size:15px}
+#video .aiChoice:has(input:disabled){color:var(--sub)}
+#video .pagetop{display:flex;gap:12px}
+#video .pagetop h1{margin-right:auto}
+#video #iosSample{font-size:13px;color:var(--sub);border:0;background:none}
+#filmTabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;padding:4px;border:1px solid var(--line);background:var(--card);border-radius:15px}
+#filmTabs button{font-size:15px;border-radius:11px;min-height:40px;white-space:nowrap}
+#filmTabs button.active{background:#132738;color:#fff}
+#filmTabs.recording button:first-child:before{content:"";border-radius:50%;background:#ff643f;width:8px;height:8px}
+#localCount{font-variant-numeric:tabular-nums;opacity:.74}
+#videoStage{background:radial-gradient(ellipse at 48% 90%,#1d4252,#0a1724 82%);isolation:isolate;border-radius:14px}
+#videoStage:before{border-color:#91e3d2aa}
+#video #videoTip{background:none;color:white;gap:6px}
+#video #videoTip .icon{color:var(--mint)}
+#video .camSpecs{font-size:12px;color:#b3cbd6}
+#video #videoStats{padding:8px 0 0;margin-top:10px}
+#video #videoStats b{font-size:17px}
+#video #videoMessage{color:var(--sub);font-size:13px;margin-top:9px;line-height:1.45}
+#video #latestFilm{margin-top:9px}
+#video .videoSettings .btn{margin-top:8px}
+#video #clips>.clip{gap:6px;padding:15px 0}
+#clips .clip-info{flex:1 0 100%}
+#video #clips .clip .btn{flex:1 1 auto;width:auto;min-height:41px;margin:0;padding:0 10px;font-size:14px}
+#video .clip [data-action=play]{background:#192e40;color:#fff}
+#clips .clip .round{margin-left:auto}
+.filmOpen{overflow:hidden}
+#filmEditor{width:min(520px,100%);max-width:100%;padding:16px 18px 22px;max-height:94dvh;background:var(--card);color:var(--ink);border:none;border-radius:20px;overscroll-behavior:contain;margin:auto}
+#filmEditor::backdrop{background:#020c19b8;backdrop-filter:blur(6px)}
+#filmEditor>div:first-child{margin-bottom:8px}
+#filmPlayer{width:100%;height:clamp(150px,32dvh,340px);display:block;background:#060e16;border-radius:12px;object-fit:contain}
+#filmEditor .shuttle{margin-block:8px;gap:7px}
+#filmEditor .shuttle button{min-height:38px;padding:0 12px;font-size:14px}
+#filmEditor #filmTime{font-size:17px}
+#filmFeedback:not(:empty),#filmConfirm{padding:12px 0;color:var(--sub);font-size:14px}
+#filmConfirm .flowLinks{margin-top:14px}
+#filmEditor .flowLinks,#tally .flowLinks{margin-block:10px}
+#markHit,#tallyHit,#markMiss,#tallyMiss{min-height:56px;font-size:19px;flex:1}
+#markHit,#tallyHit{background:#aff5db;color:#074a35;border:1px solid #65d4af}
+#markMiss,#tallyMiss{background:#ffe0cf;color:#902d00;border:1px solid #ffb388}
+#markHit.active,#markMiss.active{outline:2px solid currentColor;outline-offset:-3px}
+#points{max-height:25dvh;overflow:auto;margin-top:8px}
+#points button,#drills button{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px;min-height:44px;border-top:1px solid var(--line);padding:0 6px;font-variant-numeric:tabular-nums}
+#points button[aria-pressed=true],#drills button[aria-pressed=true]{color:var(--orange);background:var(--wash);border-radius:9px;border-color:transparent}
+#tallyScore{display:block;text-align:center;font-size:52px;padding:20px 0}
+#tally .flowLinks button{min-height:105px;font-size:24px}
+#jersey{isolation:isolate;border-radius:var(--rad);overflow:hidden;position:relative;background:linear-gradient(115deg,#0b1723 24%,#163263 81%);color:#fff;padding:20px 6%;min-height:183px;display:flex;align-items:center}
+#jersey:before,#jersey:after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(116deg,transparent 55%,#ffa62f 55% 57%,transparent 57% 59%,#ffbb38 59% 86%,transparent 86% 88%,#fff5 88% 89%,transparent 89%)}
+#jersey:after{background:radial-gradient(#ffffff40 .85px,transparent 1px) 0 0/6px 6px;mask-image:linear-gradient(90deg,transparent 18%,#000)}
+#jersey svg{position:absolute;height:93%;width:46%;right:2%;top:5%;transform:rotate(9deg);filter:drop-shadow(3px 8px 6px #0007);z-index:-1}
+#jersey h2{font-size:clamp(18px,5vw,25px);line-height:1.22;max-width:10em;margin:6px 0 11px;font-weight:800}
+#jersey small,#jersey span,#jersey p{font-size:12px;color:#d3e1ef}
+#jersey small{font-weight:700;letter-spacing:1px;color:#ffc353}
+#jersey b{font-size:33px;margin-right:6px}
+#jersey p{margin:3px 0 0}
+#camp .pagetop{gap:7px}
+#camp .pagetop h1{font-size:19px;margin-right:auto}
+#roster{max-width:44%;min-width:0}
+#drills{margin:12px 0}
+#drills button{min-height:39px;font-size:14px;font-weight:550}
+#drills i,#planBar i{flex:1;max-width:51%;background:var(--soft);height:6px;display:block;border-radius:9px;overflow:hidden}
+#drills em,#planBar em{background:linear-gradient(90deg,#ff9852,#fc5a24);display:block;height:100%;border-radius:inherit}
+#drills button b{width:39px;text-align:right}
+#drills button:not([aria-pressed=true]) em{opacity:.7}
+#versus .between{min-height:37px;font-size:15px}
+#versus span:first-child{min-width:5em}
+#versus b{min-width:4em;text-align:right}
+#planBar{display:flex;align-items:center;background:#192f41;color:#fff;border-radius:14px;padding:7px 13px;gap:8px}
+#planBar button{min-height:44px;font-size:14px;line-height:1.25;font-weight:650;color:inherit}
+#planBar button:first-child{display:block;flex:1;text-align:left}
+#planBar button:last-child{color:var(--mint)}
+#planBar i{margin-top:6px;max-width:90%;background:#ffffff26}
+#planBar em{background:var(--mint)}
+@media(min-width:801px){
+ #train .banner{padding:21px 26px 13px;border-bottom:0}
+ #train .banner .art{right:6%;top:-15%;height:165%}
+ #mainActions{padding:9px 24px 20px}
+ #camp .grid{grid-template-columns:.93fr 1.07fr}
+ #drills button{min-height:42px}
+ #filmTabs{max-width:565px}
+ #video #capturePanel{grid-template-columns:1.5fr 1fr}
+ #video #capturePanel>*{min-width:0;width:100%}
+}
+@media(max-width:800px){
+ #train .banner{border-radius:0;padding-bottom:0}
+ #train .banner .dayGoal{min-height:37px;margin-top:8px}
+ #train .banner .stats{margin-top:9px}
+ #train .banner .art{right:-46px}
+ #mainActions{margin-inline:-13px;gap:7px;padding:4px 14px 14px;border-radius:0 0 20px 20px}
+ #mainActions button,#mainActions #iosQuick{font-size:14px;min-height:46px;gap:5px}
+ #mainActions button .icon,#mainActions #iosQuick .icon{width:18px;height:18px}
+ #video #capturePanel{align-items:stretch}
+ #video #capturePanel>*{width:100%;min-width:0}
+ #filmEditor{margin:auto auto 0;border-radius:20px 20px 0 0;padding:12px 15px calc(15px + env(safe-area-inset-bottom));max-height:calc(100dvh - env(safe-area-inset-top) - 8px)}
+ #drills{display:grid;grid-template-columns:repeat(2,1fr);column-gap:10px}
+ #drills button{font-size:13px;gap:6px;min-height:40px}
+ #drills i{max-width:32%}
+ #drills button b{width:30px}
+ #targets button{padding-inline:9px;font-size:13px}
+ .workout h2{font-size:16px}
+}
+@media(max-width:365px){
+ #mainActions{padding-inline:11px;gap:6px}
+ #mainActions button,#mainActions #iosQuick{font-size:13px;gap:4px}
+ #mainActions button .icon,#mainActions #iosQuick .icon{width:16px;height:16px}
+ #video .pagetop{gap:4px}
+ #video .pagetop h1,#camp .pagetop h1{font-size:16px}
+ #video .pagetop button{font-size:12px}
+ #targets button{padding-inline:6px}
+ #camp .workout h2{font-size:14px}
+ #planBar button,#filmEditor .shuttle button{font-size:12px}
+ #filmEditor .shuttle button{padding-inline:8px}
+ #jersey h2{max-width:8.3em}
+}
+#videoTip .aim{display:block;margin:0 auto 7px;width:min(68%,220px);height:auto;max-height:124px}
+#video #videoTip #tipText{display:block;font-size:15px}
+#train .stat b{font-weight:720;letter-spacing:-.02em}
+#train .stat #clock{letter-spacing:-.01em}
+#train .banner .art{right:-1px}
+#shotRun{display:flex;gap:6px;overflow-x:auto;margin:7px 0 11px;padding-bottom:3px}
+#shotRun button{border-radius:10px;min-height:40px;flex:0 0 40px;font-size:14px;font-weight:700}
+#shotRun button.in{background:#c0f3e0;color:#07503c}
+#shotRun button.out{background:#ffddcb;color:#8d3006}
+.filmLine{width:100%;display:flex;align-items:center;text-align:left;border-radius:0;gap:13px;padding:12px 2px;border-top:1px solid var(--line);font-size:15px}
+.filmLine .icon{color:var(--orange);width:18px}
+.filmLine .icon:last-child{color:var(--dim)}
+.filmLine small{display:block;color:var(--sub);font-size:12px;font-weight:450;margin-top:3px}
+#sessionRelated #finishFilm{background:var(--ink);color:var(--card)}
+#jersey svg{z-index:0}
+#shotRun button:before{display:block;font-size:10px;line-height:1.2}
+#shotRun button.in:before{content:"中"}
+#shotRun button.out:before{content:"失"}
+#jersey>div{z-index:1;max-width:57%}
+#jersey b{font-weight:750}
+#jersey span{white-space:nowrap}
+#camp details[open] summary{padding-bottom:0}
+#camp #drills button{border-radius:8px;border-top:0}
+#timeStats details summary{cursor:pointer;font-size:13px;color:var(--sub);padding:12px 0 0}
+@media (max-width:800px){
+ #train .banner .art{right:-34px}
+ #videoTip .aim{max-height:76px}
+ #jersey h2{font-size:clamp(16px,5vw,24px)}
+ #jersey b{font-size:29px}
+ #jersey span{font-size:11px}
+ #video #videoTip{padding:10px}
+}
+@media(max-width:359px){#jersey span{display:block}#jersey b{font-size:25px}}
