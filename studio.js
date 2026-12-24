@@ -223,14 +223,14 @@ function isCampUpdate(d,current){
      Math.abs(r.adj-(m+d.prior*b.avg)/(a+d.prior))>1e-10||i&&r.adj>b.leaders[i-1].adj)return false;
    }
   }
-  return true;
+  return ShotLeague.valid(d);
  }catch{return false}
 }
 
 const playersByTag=new Map(campData.players.map(p=>['同练 · '+p.tag,p]));
 function playerForTags(tags){return playersByTag.get(tags?.find(t=>playersByTag.has(t)))}
 
-function startPractice(){
+function startPractice(motion){
  let live=campData,{players,profiles,teams,season,through}=live;
  let everyone=players.concat(profiles);
  let canTrain=new Set(players.map(p=>p.id));
@@ -243,7 +243,8 @@ function startPractice(){
  const searchIcon='<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.8"/><path d="m16 16 5 5"/></svg>';
  root.innerHTML=`<div class="pagetop"><button class="textbtn" id="campBack">${icon('back')}返回</button><h1>球星训练</h1>
   <button id="roster" aria-haspopup="dialog">${searchIcon}全部球员 <span id="campTotal">${everyone.length}</span></button></div>
-  <div id="campNav"><div class="segmented" role="group" aria-label="球星训练视图"><button id="campPlan">球员同练</button><button id="campRanks">分区 TOP 20</button></div><small id="campDates"></small></div>
+  <div id="campNav"><div class="segmented" role="group" aria-label="球星训练视图"><button id="campPlan">同练</button><button id="campTop">综合榜</button><button id="campRanks">分区榜</button><button id="campFT">罚球榜</button></div><small id="campDates"></small></div>
+  <article id="leagueBoard" class="card" hidden></article>
   <article id="zoneBoard" class="card" hidden>
    <div class="between"><h2>分区 TOP 20</h2><select id="rankZone" aria-label="选择排名热区"></select></div>
    <div id="rankBrief"></div>
@@ -253,21 +254,23 @@ function startPractice(){
   </article>
   <div class="grid" id="campProfile"><div class="stack">
    <article class="starCard">
-    <div id="jersey" aria-live="polite"></div>
+    <div id="jersey" tabindex="0" role="group" aria-label="推荐球星，左右滑动或按方向键切换" aria-live="polite" aria-atomic="true"></div>
+    <div class="swipeGuide" aria-hidden="true"><span>左右滑动切换球星</span></div>
     <div class="starShelf"><button class="stepStar" id="prevStars" aria-label="向前浏览球星">${icon('back')}</button>
      <div id="starRail" role="group" aria-label="推荐球星"></div>
      <button class="stepStar" id="nextStars" aria-label="向后浏览球星">${icon('next')}</button>
     </div>
    </article>
+   <div id="matchActions"></div>
    <article class="card" id="noWorkout" hidden><h2>暂无同练计划</h2><p class="note">截至 ${through}，没有这名球员可核验的运动战出手位置。请另选一名球员。</p><button class="btn full" id="chooseAnother">选择其他球员</button></article>
    <article class="card workout"><div class="between"><h2>同款出手分布</h2><div class="segmented" id="targets"></div></div>
-   <p id="fewAttempts" class="note" hidden></p><div id="drills"></div><button class="btn full primary" id="launchPlan"></button></article></div>
+   <p id="fewAttempts" class="note" hidden></p><button class="btn full primary" id="launchPlan"></button><div id="drills"></div></article></div>
    <article class="card mapCard"><div class="title"><h2>热区对比</h2><span class="small muted" id="compareBasis"></span></div>
    <div class="court" id="playerCourt" role="group" aria-label="球星投篮热区"></div><div class="legend">${legend()}</div><div id="versus"></div><button id="rankThisZone" class="textbtn"></button>
    <details><summary>数据来源与分区</summary><p class="note" id="campSource"></p>
    <p class="note">球员照片来自 ESPN 与 NBA，队徽来自 ESPN。照片可能随赛季更新，离线时显示球队配色与球衣号码。</p></details></article></div>`;
  $('targets').innerHTML=sizes.map(n=>'<button data-size="'+n+'">'+n+' 球</button>').join('');
- let ranked=false,area='top';
+ let ranked=false,area='top',kind='zones';
  const zoneTitle=id=>id==='ft'?'罚球线中投':zoneName(id);
  const rate=value=>(100*value).toFixed(1)+'%';
  const jerseyNo=p=>p.no?'#'+p.no:'号码待定';
@@ -296,19 +299,27 @@ function startPractice(){
      <span>${r.m} / ${r.a}<small>实际 ${rate(r.m/r.a)}</small></span><strong>${rate(r.adj)}</strong></button>`;
   }).join('');
  }
- function view(ranks){
-  ranked=ranks;
-  mark($('campPlan'),!ranked);mark($('campRanks'),ranked);
-  $('zoneBoard').hidden=!ranked;$('campProfile').hidden=ranked;
-  if(ranked)drawBoard();else card();
+ function view(ranks,next=kind){
+  const changed=ranked!==ranks||kind!==next;
+  ranked=ranks;kind=next;
+  mark($('campPlan'),!ranked);mark($('campRanks'),ranked&&kind==='zones');
+  mark($('campTop'),ranked&&kind==='top');mark($('campFT'),ranked&&kind==='free');
+  $('zoneBoard').hidden=!ranked||kind!=='zones';$('campProfile').hidden=ranked;
+  $('leagueBoard').hidden=!ranked||kind==='zones';
+  if(!ranked)card();else if(kind==='zones')drawBoard();else league.board(kind);
+  if(changed)motion.reveal(!ranked?$('campProfile'):kind==='zones'?$('zoneBoard'):$('leagueBoard'),ranked?1:-1);
  }
  $('rankZone').onchange=e=>{area=e.target.value;drawBoard()};
- $('campRanks').onclick=()=>view(true);
+ $('campRanks').onclick=()=>view(true,'zones');
+ $('campTop').onclick=()=>view(true,'top');
+ $('campFT').onclick=()=>view(true,'free');
  $('campPlan').onclick=()=>view(false);
- $('rankThisZone').onclick=()=>{area=focus;view(true);window.scrollTo(0,0)};
- $('zoneRows').onclick=e=>{
+ $('rankThisZone').onclick=()=>{area=focus;view(true,'zones');window.scrollTo(0,0)};
+ $('leagueBoard').onclick=$('zoneRows').onclick=e=>{
   const row=e.target.closest('[data-star]');if(!row)return;
-  player=roster.get(row.dataset.star);focus=area;view(false);highlight();window.scrollTo(0,0);
+  const face=row.querySelector('.starFace').getBoundingClientRect();
+  player=roster.get(row.dataset.star);focus=kind==='zones'?area:'';view(false);highlight();window.scrollTo(0,0);
+  motion.fromRank(face,row);
  };
  dates();
  // Use the ESPN athlete IDs from the same box scores as the shot snapshot.
@@ -347,7 +358,7 @@ function startPractice(){
  }
  $('chooseAnother').onclick=()=>$('roster').click();
  const rail=$('starRail');
- const chooseFeatured=()=>[...new Set(['3975','3945274','3202','6475','3992',...players.slice(0,20).map(p=>p.id)])].map(id=>roster.get(id)).filter(Boolean);
+ const chooseFeatured=()=>[...new Set(['3975','3945274','3202','6475','3992',...live.competition.top.map(p=>p.id)])].map(id=>roster.get(id)).filter(Boolean);
  let featured=chooseFeatured();
  function railButton(p){
   return `<button class="quickStar" style="${palette(p)}" data-star="${p.id}" aria-label="${p.cn}，${teams[p.team].cn}" aria-pressed="false">${portrait(p)}<span>${p.short}</span></button>`;
@@ -387,10 +398,18 @@ function startPractice(){
    <div class="starPhoto" aria-hidden="true"><strong>${p.no||"–"}</strong><img alt="" decoding="async" fetchpriority="high" referrerpolicy="no-referrer" ${p.nbaId?'':'crossorigin="anonymous"'} src="${head(p)}">${shirt(p)}</div>`;
   highlight();
  }
- function choose(id){
+ function choose(id,dir){
   if(!roster.has(id))return;
+  const index=pid=>featured.findIndex(p=>p.id===pid);
+  const old=player.id;
   player=roster.get(id);focus='';card();
+  if(old!==id)motion.turn(dir||Math.sign(index(id)-index(old))||1);
  }
+ motion.cards(dir=>{
+  const i=featured.findIndex(p=>p.id===player.id);
+  const next=i<0?(dir>0?0:featured.length-1):(i+dir+featured.length)%featured.length;
+  if(featured[next])choose(featured[next].id,dir);
+ });
  rail.onclick=e=>{
   const b=e.target.closest('[data-star]');
   if(b)choose(b.dataset.star);
@@ -429,12 +448,14 @@ function startPractice(){
   list.onclick=e=>{
    if(e.target.closest('.showPlayers')){more();return}
    const b=e.target.closest('[data-star]');if(!b)return;
-   closeDialog();ranked=false;choose(b.dataset.star);view(false);highlight();
+   closeDialog();choose(b.dataset.star);view(false);highlight();window.scrollTo(0,0);
   };
   input.oninput=team.onchange=filter;filter();
   if(matchMedia('(pointer:fine)').matches)input.focus();
  };
+ const league=startLeague(()=>({data:live,player,roster,palette,portrait}),motion);
  function card(){
+  league.actions();
   const available=canTrain.has(player.id);
   $('noWorkout').hidden=available;
   root.querySelector('.workout').hidden=!available;
@@ -566,7 +587,7 @@ function startPractice(){
   pending=next;adopt();return true;
  }
  async function checkCamp(){
-  if(ui.page!=='camp'||document.hidden||checking||!['http:','https:'].includes(feedURL.protocol))return;
+  if(document.hidden||checking||!['http:','https:'].includes(feedURL.protocol))return;
   adopt();
   if(checkedAt&&Date.now()-checkedAt<15*60000)return;
   checking=true;
@@ -583,7 +604,7 @@ function startPractice(){
    try{
     const r=await fetch(feedURL,{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',signal:controller.signal});
     if(!r.ok)return;
-    const text=await r.text();if(text.length>1100000)return;
+    const text=await r.text();if(text.length>3500000)return;
     const next=JSON.parse(text);
     if(offer(next)){
      try{await (await caches.open('shot-player-data-v1')).put(feedURL.href,new Response(text,{headers:{'Content-Type':'application/json'}}))}catch{}
@@ -596,7 +617,8 @@ function startPractice(){
  window.addEventListener('online',()=>{checkedAt=0;checkCamp()});
  document.addEventListener('visibilitychange',checkCamp);
  setInterval(checkCamp,15*60000);
- return {tag,tags,open,progress,guide,board(){ranked=true;go('camp')},paint(){
+ setTimeout(checkCamp,1200);
+ return {league,tag,tags,open,progress,guide,board(){ranked=true;kind='zones';go('camp')},paint(){
   root.hidden=ui.page!=='camp';
   if(!root.hidden){view(ranked);checkCamp();mark($('navigation').querySelector('[data-go=train]'),true)}
   if(ui.page==='train')guide();
@@ -604,7 +626,7 @@ function startPractice(){
 }
 
 function startStudio(){
- const practice=startPractice(),film=localReviewer(practice);
+ const motion=createMotion(),practice=startPractice(motion),film=localReviewer(practice);
  const shirt='<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3Q12 8 16 3l3 1v4l2 3-1 10H4L3 11l2-3V4ZM9 11h6l-3 6"/></svg>';
  const record='<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5" fill="currentColor" stroke="none"/></svg>';
  document.querySelector('#train .banner').insertAdjacentHTML('afterend',
@@ -615,10 +637,15 @@ function startStudio(){
   $('webQuick').onclick=()=>{
    if(recBusy()||store.current()&&!store.current().runningSince)return notify('请先停止拍摄或继续训练。');
    const sid=store.current()?.id,key=store.key,demo=store.demo,shots=[],zoneId=ui.record.zoneId;
-   dialog('逐球记分 · '+zoneName(zoneId),'<div id="tally"><strong id="tallyScore"></strong><div class="flowLinks"><button class="btn" id="tallyHit">命中</button><button class="btn" id="tallyMiss">未中</button></div><div class="between"><button class="textbtn" id="tallyUndo">撤销上一球</button><button class="btn primary" id="tallySave">保存本组</button></div></div>');
+   dialog('逐球记分 · '+zoneName(zoneId),'<div id="tally"><div class="scoreFace"><strong id="tallyRate"></strong><div id="tallyScore" role="status"></div><div id="tallyTrail" aria-hidden="true"></div><small>最近十球 · 橙色命中，蓝色未中</small></div><div class="flowLinks"><button class="btn" id="tallyHit">'+icon('check')+'命中</button><button class="btn" id="tallyMiss">'+icon('close')+'未中</button></div><div class="between"><button class="textbtn" id="tallyUndo">撤销上一球</button><button class="btn primary" id="tallySave">保存本组</button></div></div>');
+   music.attach($('tally'));
    const made=()=>shots.reduce((a,b)=>a+b,0);
    const update=()=>{
-    $('tallyScore').textContent=made()+' / '+shots.length;
+    const hits=made(),last=shots.slice(-10);
+    $('tallyScore').textContent='命中 '+hits+'  /  出手 '+shots.length;
+    $('tallyRate').textContent=pct(shots.length?hits*100/shots.length:null);
+    $('tallyTrail').innerHTML=Array.from({length:10},(_,i)=>'<i class="'+(i>=last.length?'':last[i]?'hit':'miss')+'"></i>').join('');
+    motion.score($('tallyTrail').children[last.length-1]);
     $('tallySave').disabled=$('tallyUndo').disabled=!shots.length;
     $('tallyHit').disabled=$('tallyMiss').disabled=shots.length>=CONFIG.maxAttempts;
    };
@@ -634,6 +661,9 @@ function startStudio(){
  }
  $('toFilm').onclick=()=>{go('video');tab('capture')};
  $('toCamp').onclick=()=>practice.open();
+ $('mainActions').insertAdjacentHTML('afterend','<div id="trainingTools"><button id="freeNow"></button><button id="musicOpen" aria-controls="dialog"></button></div>');
+ const music=startTrainingMusic();
+ $('freeNow').onclick=()=>practice.league.free();
  $('anZone').insertAdjacentHTML('afterend','<div class="flowLinks" id="analysisActions"></div>');
  $('analysisEmpty').insertAdjacentHTML('afterend','<div class="flowLinks" id="emptyActions"></div>');
  $('filmTabs').hidden=false;
@@ -757,6 +787,8 @@ function startStudio(){
  }
  function paint(){
   practice.paint();
+  motion.refresh();
+  if(ui.page==='train')practice.league.home();
   if(ui.page==='history'){
    historyLinks();
    if(ui.session&&!$('filmSummary'))filmSummary(ui.session);
@@ -766,7 +798,8 @@ function startStudio(){
     const p=playerForTags(row.tags);
     if(p)kinds.set(row.sessionId,p.short+'同练');
     else if(!kinds.has(row.sessionId)){
-     if(row.tags?.includes('AI 判球'))kinds.set(row.sessionId,'AI 复盘');
+     if(row.tags?.includes('比赛挑战'))kinds.set(row.sessionId,'比赛挑战');
+     else if(row.tags?.includes('AI 判球'))kinds.set(row.sessionId,'AI 复盘');
      else if(filmMark(row))kinds.set(row.sessionId,'录像');
     }
    }
@@ -784,9 +817,334 @@ function startStudio(){
   if(ui.page!==page)$('toast').hidden=true;
  }
  function reset(){
-  film.dispose();practice.reset();$('aiLinks').replaceChildren();tab('capture');
+  music.reset();motion.reset();film.dispose();practice.reset();$('aiLinks').replaceChildren();tab('capture');
  }
  // Keep the consent and disabled state visible even if capacity arrives after the camera.
  new MutationObserver(status).observe($('aiEnabled'),{attributes:true,attributeFilter:['disabled']});
- return {paint,depart,reset,status,tab,analysis,board:practice.board,emptyLinks,aiLinks,tag:practice.tag,tags:practice.tags,edit:film.edit,openClip:film.openClip};
+ motion.observe();
+ return {motion,music,league:practice.league,paint,depart,reset,status,tab,analysis,board:practice.board,emptyLinks,aiLinks,tag:practice.tag,tags:practice.tags,edit:film.edit,openClip:film.openClip};
+}
+
+// Touch interactions live above the existing actions. A drag commits through
+// the same controls as a tap, and cancelling never changes training data.
+function createMotion(){
+ const body=document.body,main=document.querySelector('main'),panel=$('dialog'),mask=$('overlay');
+ const mobile=matchMedia('(max-width:800px)'),reduce=matchMedia('(prefers-reduced-motion:reduce)');
+ const spring='cubic-bezier(.2,.82,.27,1.09)',ease='cubic-bezier(.2,.72,.22,1)';
+ const clamp=(v,min=0,max=1)=>Math.max(min,Math.min(max,v));
+ const playing=new Map();
+ function stop(el){
+  playing.get(el)?.cancel();playing.delete(el);
+ }
+ function animate(el,frames,ms,curve=ease){
+  if(!el)return;
+  stop(el);
+  if(reduce.matches||!el.animate)return;
+  const a=el.animate(frames,{duration:ms,easing:curve});
+  playing.set(el,a);
+  const done=()=>{if(playing.get(el)===a)playing.delete(el)};
+  a.onfinish=a.oncancel=done;
+  return a;
+ }
+ function reveal(el,dir=1){
+  animate(el,[{opacity:.55,transform:'translateX('+dir*18+'px)'},{opacity:1,transform:'none'}],245);
+ }
+ function selection(){
+  if(typeof nativeSend==='function')nativeSend('selection');
+ }
+ document.addEventListener('click',e=>{
+  const b=e.target.closest('button');
+  if(e.isTrusted&&b&&!b.disabled&&!b.matches('.active,[aria-pressed=true]')&&
+   b.matches('#navigation button,.segmented button,[data-zone],[data-pick],.rankPick'))selection();
+ },true);
+
+ // The moving selection is a pseudo-element, so keyboard order, names and
+ // the existing button-only children of these groups remain unchanged.
+ const groups='#scope,#periods,#targets,#campNav .segmented,#filmTabs,#navigation,#themes,#gameModes,#freeSizes';
+ let dragging=null;
+ function sync(g){
+  if(g===dragging)return;
+  const b=g.querySelector('button.active');
+  if(!b||!b.offsetWidth||(g===$('navigation')&&!mobile.matches)){
+   if(g.classList.contains('sliding'))g.classList.remove('sliding');return;
+  }
+  const s=g.style;
+  s.setProperty('--thumb-x',b.offsetLeft+'px');s.setProperty('--thumb-w',b.offsetWidth+'px');
+  s.setProperty('--thumb-y',b.offsetTop+'px');s.setProperty('--thumb-h',b.offsetHeight+'px');
+  if(!g.classList.contains('sliding'))g.classList.add('sliding');
+ }
+ const resize=new ResizeObserver(entries=>entries.forEach(e=>sync(e.target)));
+ const watch=new MutationObserver(records=>{
+  const dirty=new Set(records.map(r=>r.target.closest(groups)));
+  for(const g of dirty)if(g)sync(g);
+ });
+ function observe(){
+  resize.disconnect();watch.disconnect();
+  for(const g of document.querySelectorAll(groups)){
+   resize.observe(g);
+   watch.observe(g,{attributes:true,attributeFilter:['class'],childList:true,subtree:true});
+   sync(g);
+  }
+ }
+ function slide(g){
+  const buttons=[...g.querySelectorAll('button:not(:disabled)')].filter(b=>b.offsetWidth);
+  const first=buttons[0],last=buttons.at(-1);
+  const left=g.getBoundingClientRect().left+g.clientLeft;
+  let target=null;
+  return {
+   move(dx,dy,x){
+    dragging=g;g.classList.add('tracking');
+    target=buttons.reduce((a,b)=>Math.abs(b.offsetLeft+b.offsetWidth/2-x+left)<Math.abs(a.offsetLeft+a.offsetWidth/2-x+left)?b:a);
+    const pos=clamp(x-left-target.offsetWidth/2,first.offsetLeft,last.offsetLeft+last.offsetWidth-target.offsetWidth);
+    g.style.setProperty('--thumb-x',pos+'px');g.style.setProperty('--thumb-w',target.offsetWidth+'px');
+   },
+   end(cancel){
+    dragging=null;g.classList.remove('tracking');
+    if(!cancel&&target&&!target.classList.contains('active')){selection();target.click()}
+    sync(g);
+   }
+  };
+ }
+
+ // Swipe the athlete facing the viewer. The shelf and its shadow stay still.
+ let cycle;
+ function cards(change){
+  cycle=change;
+  $('jersey').onkeydown=e=>{
+   if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;
+   e.preventDefault();change(e.key==='ArrowRight'?1:-1);
+  };
+  $('jersey').ondragstart=e=>e.preventDefault();
+ }
+ function turn(dir){
+  selection();
+  animate($('jersey'),[{transform:'translateX('+dir*16+'%) rotateY('+dir*46+'deg) scale(.95)',opacity:.64},
+   {transform:'none',opacity:1}],335,spring);
+ }
+ function fromRank(rect,row){
+  const photo=document.querySelector('#jersey .starPhoto');
+  stop($('campProfile'));stop($('jersey'));
+  const to=photo.getBoundingClientRect();
+  if(!reduce.matches&&rect.width&&to.width&&rect.top<innerHeight&&rect.bottom>0){
+   // The card clips its children. Carry the selected portrait above it until the handoff.
+   const token=row.querySelector('.starFace').cloneNode(true);
+   token.style.cssText=row.style.cssText;
+   Object.assign(token.style,{position:'fixed',pointerEvents:'none',zIndex:24,color:'white',top:rect.top+'px',
+    left:rect.left+'px',width:rect.width+'px',height:rect.height+'px'});
+   body.append(token);
+   const x=to.left-rect.left+(to.width-rect.width)/2,y=to.top-rect.top+(to.height-rect.height)/2;
+   const flight=animate(token,[{transform:'none',opacity:1},{opacity:1,offset:.48},
+    {transform:'translate('+x+'px,'+y+'px) scale('+to.width*.64/rect.width+')',opacity:0}],340);
+   if(flight)flight.finished.then(()=>token.remove(),()=>token.remove());
+   else token.remove();
+   animate(photo,[{transform:'scale(.83)',opacity:0,offset:.25},{transform:'none',opacity:1}],410,spring);
+  }
+  animate($('jersey').querySelector('.starCopy'),[{opacity:0,transform:'translateY(12px)'},{opacity:1,transform:'none'}],320);
+ }
+ function tilt(el){
+  const width=el.clientWidth;
+  stop(el);
+  return {
+   move(dx){
+    const n=clamp(dx/width,-.8,.8);
+    if(!reduce.matches)el.style.transform='translateX('+n*21+'%) rotateY('+n*55+'deg) scale('+(1-Math.abs(n)*.08)+')';
+   },
+   end(cancel,dx,dy,velocity){
+    const from=el.style.transform;el.style.transform='';
+    if(!cancel&&(Math.abs(dx)>width*.21||Math.abs(dx)>25&&velocity>.48))cycle(dx<0?1:-1);
+    else if(from)animate(el,[{transform:from},{transform:'none'}],270,spring);
+   }
+  };
+ }
+ function score(dot){
+  if(dot)animate(dot,[{transform:'scale(.45)'},{transform:'scale(1.35)',offset:.58},{transform:'scale(1)'}],225);
+ }
+
+ // The sheet owns only its handle. A vertical pan inside a form still scrolls.
+ function depth(progress){
+  main.style.setProperty('--sheet-scale',1-(mobile.matches ? .055 : .018)*progress);
+  mask.style.setProperty('--shade',.36*progress);
+ }
+ function present(){
+  stop(panel);stop(mask);
+  const first=!body.classList.contains('sheetOpen');
+  main.style.transformOrigin='50% '+(innerHeight*.46-main.getBoundingClientRect().top)+'px';
+  depth(1);body.classList.add('sheetOpen');
+  if(first)animate(mask,[{opacity:0},{opacity:1}],185);
+  animate(panel,[{transform:first&&mobile.matches?'translateY(100%)':'translateY(12px) scale(.975)',opacity:.52},
+   {transform:'none',opacity:1}],first?345:190,spring);
+  observe();
+ }
+ function dismiss(){
+  stop(panel);stop(mask);body.classList.remove('sheetOpen','sheetDrag');
+  panel.style.transform='';depth(0);
+  observe();
+ }
+ function requestClose(){
+  if(mask.hidden)return;
+  if($('seriesRun')?.dataset.dirty==='yes')return $('seriesExit').click();
+  if($('tally')&&!$('tallySave').disabled){
+   if($('tallyExit')){$('keepTally').focus();return}
+   $('tally').hidden=true;
+   panel.insertAdjacentHTML('beforeend','<div id="tallyExit"><h3>放弃未保存的本组记录？</h3><p class="muted"></p><div class="actions"><button class="btn primary" id="keepTally">继续记录</button><button class="btn danger" id="dropTally">放弃本组</button></div></div>');
+   $('tallyExit').querySelector('p').textContent=$('tallyScore').textContent;
+   $('keepTally').onclick=()=>{$('tallyExit').remove();$('tally').hidden=false;$('tallyHit').focus()};
+   $('dropTally').onclick=closeDialog;
+   $('keepTally').focus();reveal($('tallyExit'));
+   return;
+  }
+  closeDialog();
+ }
+ function pull(){
+  const height=panel.offsetHeight;
+  stop(panel);
+  return {
+   move(dx,dy){
+    const y=Math.max(0,dy);
+    body.classList.add('sheetDrag');
+    if(!reduce.matches){panel.style.transform='translateY('+y+'px)';depth(1-clamp(y/height))}
+   },
+   end(cancel,dx,dy,v){
+    const drop=!cancel&&(dy>height*.26||dy>36&&v>.55);
+    const from=panel.style.transform;
+    panel.style.transform='';body.classList.remove('sheetDrag');depth(1);
+    if(drop&&$('seriesRun')?.dataset.dirty!=='yes'&&(!$('tally')||$('tallySave').disabled)&&from){
+     const exit=animate(panel,[{transform:from},{transform:'translateY(105%)'}],160);
+     if(exit){
+      depth(0);
+      exit.finished.then(()=>{if(!mask.hidden)requestClose()},()=>{});
+      return;
+     }
+    }
+    if(drop)requestClose();
+    if(from&&!mask.hidden)animate(panel,[{transform:from},{transform:'none'}],300,spring);
+   }
+  };
+ }
+
+ // Use the original page behind the drag where possible. The history list
+ // shares a section with its detail view, so render an inert preview on demand.
+ // Give touch hit-testing a real target so it cannot retarget to a nearby rail button.
+ const edge=document.createElement('button');edge.type='button';edge.tabIndex=-1;
+ edge.id='returnEdge';edge.hidden=true;edge.setAttribute('aria-hidden','true');body.append(edge);
+ let campFrom='train',returning=false;
+ function route(){
+  if(ui.page==='camp')return [$('campBack'),$(campFrom)];
+  if(ui.page==='history'&&$('backHistory'))return [$('backHistory'),null];
+  if(ui.page==='analysis'&&$('backHistory'))return [document.querySelector('#filterInfo [data-session]'),$('history')];
+  return [];
+ }
+ function refresh(){
+  edge.hidden=!route()[0];
+ }
+ function navigate(previous,fromList){
+  if(ui.page==='camp'&&previous!=='camp')campFrom=previous;
+  if(returning)return;
+  const index=id=>['train','camp','analysis','history','video','me'].indexOf(id);
+  const dir=previous===ui.page?(fromList?1:-1):previous==='camp'?-1:Math.sign(index(ui.page)-index(previous));
+  if(previous!==ui.page||ui.page==='history')reveal($(ui.page),dir);
+ }
+ function back(){
+  const [button,under]=route(),page=$(ui.page),width=innerWidth;
+  if(!button||recBusy()||!mask.hidden||under===page)return;
+  let preview;
+  function prepare(){
+   stop(page);
+   preview=under||document.createElement('section');
+   if(!under){
+    preview.className='stack';
+    preview.innerHTML=historyListHTML(store.sessions().slice(0,12));
+    main.append(preview);
+   }
+   const box=page.getBoundingClientRect();
+   preview.style.setProperty('--preview-top',Math.max(0,box.top+scrollY)+'px');
+   preview.style.setProperty('--preview-width',box.width+'px');
+   preview.classList.add('backPreview');preview.inert=true;preview.hidden=false;
+   page.classList.add('backFront');
+  }
+  return {
+   move(dx){
+    if(reduce.matches)return;
+    if(!preview)prepare();
+    const p=clamp(dx/width);
+    page.style.transform='translateX('+width*p+'px)';
+    preview.style.transform='translateX('+(p-1)*width*.30+'px)';
+    preview.style.opacity=.52+.48*p;
+   },
+   end(cancel,dx,dy,v){
+    const goBack=!cancel&&(dx>width*.34||dx>32&&v>.55);
+    if(preview){
+     const from=page.style.transform;
+     page.style.transform='';page.classList.remove('backFront');
+     if(!under)preview.remove();
+     else{
+      under.hidden=true;under.inert=false;under.classList.remove('backPreview');
+      for(const key of ['--preview-top','--preview-width','transform','opacity'])under.style.removeProperty(key);
+     }
+     if(!goBack)animate(page,[{transform:from},{transform:'none'}],210);
+    }
+    if(goBack&&button.isConnected){
+     returning=true;
+     try{button.click();selection()}finally{returning=false}
+     animate($(ui.page),[{transform:'translateX('+Math.min(0,(dx-width)*.3)+'px)'},{transform:'none'}],195);
+    }
+   }
+  };
+ }
+
+ // Direction lock leaves vertical scrolling and pinch zoom to the browser.
+ let gesture=null,pressed=null;
+ function finish(e,cancel=false){
+  if(pressed&&(!e||e.pointerId===pressed.id)){pressed.el.classList.remove('isDown');pressed=null}
+  if(!gesture||e&&e.pointerId!==gesture.id)return;
+  const g=gesture;gesture=null;
+  if(!g.locked)return;
+  if(g.el.hasPointerCapture(g.id))g.el.releasePointerCapture(g.id);
+  const dx=e?e.clientX-g.x:0,dy=e?e.clientY-g.y:0;
+  const v=e&&e.timeStamp-g.lastTime<90?g.v:0;
+  g.handler.end(cancel,dx,dy,v);
+ }
+ document.addEventListener('pointerdown',e=>{
+  if(!e.isPrimary||e.button!==0){finish(null,true);return}
+  if(gesture||pressed)finish(null,true);
+  const key=e.target.closest('button:not(:disabled):not(.zone)');
+  if(key&&key!==edge){key.classList.add('isDown');pressed={el:key,id:e.pointerId}}
+  const el=e.target.closest(groups+',#jersey,#returnEdge,#dialog>.title');
+  if(!el)return;
+  const y=el.matches('#dialog>.title');
+  if(y&&(!mobile.matches||key))return;
+  if(el!==edge&&!el.matches('#jersey,#dialog>.title,.sliding'))return;
+  gesture={el,id:e.pointerId,x:e.clientX,y:e.clientY,vertical:y,lastTime:e.timeStamp,last:y?e.clientY:e.clientX,v:0};
+ },true);
+ document.addEventListener('pointermove',e=>{
+  const g=gesture;
+  if(!g||e.pointerId!==g.id)return;
+  const dx=e.clientX-g.x,dy=e.clientY-g.y;
+  if(!g.locked){
+   if(Math.max(Math.abs(dx),Math.abs(dy))<7)return;
+   if(g.vertical?dy<Math.abs(dx):Math.abs(dx)<Math.abs(dy)){finish(e,true);return}
+   const el=g.el;
+   g.handler=el===edge?back():g.vertical?pull():el.id==='jersey'?tilt(el):slide(el);
+   if(!g.handler){finish(e,true);return}
+   g.locked=true;el.setPointerCapture(g.id);
+   if(pressed)pressed.el.classList.remove('isDown');
+  }
+  const current=g.vertical?e.clientY:e.clientX;
+  const delta=current-g.last;
+  g.v=(g.vertical||g.el===edge?delta:Math.abs(delta))/Math.max(1,e.timeStamp-g.lastTime);
+  g.last=current;g.lastTime=e.timeStamp;
+  g.handler.move(dx,dy,e.clientX);
+ },true);
+ document.addEventListener('pointerup',e=>finish(e),true);
+ document.addEventListener('pointercancel',e=>finish(e,true),true);
+ document.addEventListener('lostpointercapture',e=>{if(gesture?.el===e.target)finish(e,true)},true);
+ function reset(){
+  finish(null,true);
+  for(const el of playing.keys())stop(el);
+ }
+ window.addEventListener('blur',()=>finish(null,true));
+ window.addEventListener('resize',()=>{finish(null,true);document.querySelectorAll(groups).forEach(sync)});
+ reduce.addEventListener('change',reset);
+ body.classList.add('hasMotion');
+ return {cards,turn,fromRank,reveal,score,present,dismiss,requestClose,navigate,reset,refresh,observe};
 }

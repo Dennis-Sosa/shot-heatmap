@@ -7,7 +7,7 @@
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#0b1424">
 <title>投篮热区追踪器</title>
-<meta name="app-version" content="5.2.2">
+<meta name="app-version" content="5.4.0">
 <meta name="description" content="记下每一组投篮，查看半场热区、命中率和训练趋势。支持离线记分与分段录像。">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="投篮热区">
@@ -33,7 +33,7 @@ function takeLoginReturn(){
 const loginReturn=takeLoginReturn();
 const CONFIG = {
   // 与 sw.js 发布版本、清单路径及二维码保持一致。默认不设置训练目标。
-  release:'5.2.2', checkEvery:60*60*1000, privacyDate:'2026 年 12 月 19 日',
+  release:'5.4.0', checkEvery:60*60*1000, privacyDate:'2026 年 12 月 19 日',
   maxGoal:9999, quickGoals:[50,100,200],publicSite:'https://dennis-sosa.github.io/shot-heatmap/',
   chartIntegrity:'sha384-jb8JQMbMoBUzgWatfe6COACi2ljcDdZQ2OxczGA3bGNeWe+6DChMTBJemed7ZnvJ',
   localQR:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAR8AAAEfCAAAAABdPJ2RAAAEtUlEQVR4nO3YwXbbOhAEUf//TzsrLqhDlWoAOk6k6p3FAaZx3ybnfX0XytdvF/jHkw8nH04+nHw4+XDy4eTDyYeTDycfTj6cfDj5cPLh5MPJh5MPJx9OPpx8OPlw8uHkw8mHkw8nHw76fE1Dt9Bfl7eMr761dT58dT58dT58dT58dT58dT589cCHRu6ZJMLzj+Kdt7bOJ5+d1vnks9M6n3x2Wg98xp38W+iyy5HV46J1Pvnkk08++eQjNgkmsXbwpHzyyScfOpfP4y355HODj9gnrh7z5nNz62NE9N3clE8+O5vyyWdn06f4+En/l49nWm19PbJ5/nIyH57Mhyfz4cl8eDIfnvwwH5/Lvb/017h1Ptw6H26dD7fOh1vnw63z4dZzn3viX3b+0T9JvHO5/E9c+rAiH16RD6/Ih1fkwyvy4RVv6yPKXNYWP64+frxvTnLejh/zyYeTDycfTj6cfDgDn/GTRO3Vv8Q+4WNG/Pl8+Hw+fD4fPp8Pn8+Hz+cziegk1tOdq4vGk1jJt6e35MNvyYffkg+/JR9+Sz78ls/02XyuyKart1stn8+LDWL9uPZgfT68Ph9enw+vz4fXv4MPrbin4eY3X0Lc+bABP+aTDycfTj6cfDj5cOb/9+Gymj8nLvN3+qv98YdJ+uif5M+Jy/LJ5+k5cVk++Tw9Jy7L5018RG0aEUVp7fjHyy4U00UUzYeL5sNF8+Gi+XDRfLhoPgtFaYWoTZeJv+4Zobcfk/gxn3w4+XDy4eTDyYez/O+fy29i73iEFq1S5JNPPq8X5ZPPq5F8eOS/8VldPygDk7cy5ZNPPtAlH+6SD3fJh7v8Uz6rP9LLxL7xpHi173IcELet/jjulE8+O53yyWenUz7v5SOq0fqfuIV+9Lw++XDy4eTDyYeTDycfzuARXzp0Gb1lfNnl8cHjXx/IJx/5vusRfz6fSYt88vnOZ8tndYWXXEUTa6mumDwOrMKcF4oWPv4WWkt1xeRxYBXmvFC08PG30FqqKyaPA6sw54WihY+/hdZSXTF5HFiFOS8ULXz8LbSW6orJ48AqzHmhaOHjb6G1VFdMHgdWYc4LRQsffwutpbpi8jggHk/txVvo6su/xIbxpHjDdU/8mE8++bz6EQnwYz755PPqRySgj/R4f8CPbF7tCX3y4eTDyYeTDycfTj4cU4ZW0Du9D/0XoG/jy8bJh5MPJx9OPpx8OPlwlg/ipXuulyNjNFpEzR5G9KMHyYeTDycfTj6cfDif4nPZgiIuo2r3vFNIirrHcfGkfPhJ+fCT8uEn5cNPyoeflI96kp+kMv5OH+E6/naMrO6lyXx4Mh+ezIcn8+HJfHjyM31WX72q7H+8bCbq5pPP02b55CN/zCefp5Nv6EPrx0X9ZbTB73u4DD/mkw8nH04+nHw4+XD+wr9/VquNK/kDg9arZfLJ5zuffPLJx1XyBwatfZnNSXKliEWb5tgaP+aTDycfTj6cfDj5cAZP8m9Z7UvnBJr/5gvm86KS6JsP982H++bDffPhvvmUZ8mHkw8nH04+nHw4+XDy4eTDyYeTDycfTj6cfDj5cPLh5MPJh5MPJx9OPpx8OPlw8uHkw8mHkw8nH84fjcHVP3rL9QMAAAAASUVORK5CYII=',
@@ -1063,6 +1063,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
  <section id="analysis" class="stack" hidden>
   <div class="pagetop"><h1>数据分析</h1><div class="segmented" id="periods"></div></div>
   <div id="filterInfo" class="between" hidden></div>
+  <button id="freeAnalysis" class="freeSummary" hidden></button>
   <div id="analysisContent" class="stack">
    <div id="summary" class="card summary"></div>
    <div class="grid">
@@ -1246,8 +1247,8 @@ function createStore(getStorage, cfg) {
  const current=()=>running(source());
  const elapsed=(s,t=Date.now())=>s?s.elapsedMs+(s.runningSince?Math.max(0,t-Date.parse(s.runningSince)):0):0;
  const whole=n=>Number.isSafeInteger(n)&&n>=0;
- function validateShot(r){
-  if(!validZone(r.zoneId)||!whole(r.attempted)||r.attempted<1||r.attempted>cfg.maxAttempts||!whole(r.made)||r.made>r.attempted||!validRpe(r.rpe))throw Error('请检查区域、出手数、命中数与体力评分。');
+ function validateShot(r,series=false){
+  if((!validZone(r.zoneId)&&!(series&&r.zoneId==='free'))||!whole(r.attempted)||r.attempted<1||r.attempted>cfg.maxAttempts||!whole(r.made)||r.made>r.attempted||!validRpe(r.rpe))throw Error('请检查区域、出手数、命中数与体力评分。');
  }
  // 校验备份及引用关系，避免意外覆盖或把无效内容带入统计。
  function validate(data){
@@ -1266,7 +1267,7 @@ function createStore(getStorage, cfg) {
   }
   check(data.sessions.filter(s=>!s.deletedAt&&!s.endedAt).length<=1);
   for(const r of data.shots){
-   base(r);validateShot(r);
+   base(r);validateShot(r,true);
    if(r.tags!=null||r.tag!=null)r.tags=tagList(r);
    if(typeof r.sessionId==='string')r.sessionId=r.sessionId.toLowerCase();
    const s=sessions.get(r.sessionId);check(s&&(!s.deletedAt||r.deletedAt)&&date(r.recordedAt));
@@ -1375,11 +1376,11 @@ function createStore(getStorage, cfg) {
    }
   });
  }
- function rows(period='all'){
+ function rows(period='all',kind='field'){
   const id=period==='current'?current()?.id:period;
   const days=Number(period);
   const start=new Date();start.setHours(0,0,0,0);start.setDate(start.getDate()-(days||1)+1);
-  return source().shots.filter(r=>!r.deletedAt&&(period==='all'||(days?Date.parse(r.recordedAt)>=start.getTime():r.sessionId===id)));
+  return source().shots.filter(r=>!r.deletedAt&&(kind==='both'||(r.zoneId==='free')===(kind==='free'))&&(period==='all'||(days?Date.parse(r.recordedAt)>=start.getTime():r.sessionId===id)));
  }
  // 比例按出手数加权，未出手时返回空值以区别于零命中。
  function totals(list){
@@ -1392,7 +1393,8 @@ function createStore(getStorage, cfg) {
    if(!grouped.has(r.sessionId))grouped.set(r.sessionId,[]);
    grouped.get(r.sessionId).push(r);
   }
-  return source().sessions.filter(s=>!s.deletedAt).map(s=>({...s,...totals(grouped.get(s.id)||[])})).sort((a,b)=>Date.parse(b.startedAt)-Date.parse(a.startedAt));
+  const frees=new Set(rows('all','free').map(r=>r.sessionId));
+  return source().sessions.filter(s=>!s.deletedAt&&(grouped.has(s.id)||!frees.has(s.id))).map(s=>({...s,...totals(grouped.get(s.id)||[])})).sort((a,b)=>Date.parse(b.startedAt)-Date.parse(a.startedAt));
  }
  function zones(list){return cfg.zones.map(z=>({...z,...totals(list.filter(r=>r.zoneId===z.id))}))}
  function analyze(period,zoneId=null){
@@ -1479,7 +1481,7 @@ function createStore(getStorage, cfg) {
    return '"'+t.replace(/"/g,'""')+'"';
   };
   const lines=[['日期','场次','区域','出手','命中','RPE','标签']];
-  for(const r of rows())lines.push([localDate(r.recordedAt,'-'),r.sessionId,cfg.zones.find(z=>z.id===r.zoneId).name,
+  for(const r of rows('all','both'))lines.push([localDate(r.recordedAt,'-'),r.sessionId,r.zoneId==='free'?'正式罚球':cfg.zones.find(z=>z.id===r.zoneId).name,
     r.attempted,r.made,r.rpe,tagList(r).join('、')]);
   return '\uFEFF'+lines.map(line=>line.map(cell).join(',')).join('\r\n')+'\r\n';
  }
@@ -1561,6 +1563,26 @@ function createStore(getStorage, cfg) {
   get demo(){return demo},get warning(){return demo?'':problem},get theme(){return preferences.theme},
   setTheme(v){preferences.theme=v;try{storage?.setItem(cfg.key+'.theme',v)}catch{}},
   backup(){return locked&&!demo?raw:JSON.stringify(source(),null,2)},
+  saveSeries(started,label,attempts,challenge){
+   if(locked||!storage||demo)throw Error('请先回到可保存的个人资料库。');
+   if(!whole(started)||!Array.isArray(attempts)||!attempts.length||attempts.length>cfg.maxAttempts)throw Error('本组出手数有误。');
+   return change((d,t)=>{
+    const start=Math.min(t,started),s=addSession(d,start);
+    s.endedAt=s.updatedAt=iso(t);s.runningSince=null;s.elapsedMs=t-start;
+    // A separate, closed session, committed in one write even for mixed games.
+    const groups=new Map();
+    for(const {z,m} of attempts){
+     if((!validZone(z)&&z!=='free')||![0,1].includes(m))throw Error('本场出手数据有误。');
+     const g=groups.get(z)||{zoneId:z,made:0,attempted:0};
+     g.made+=m;g.attempted++;groups.set(z,g);
+    }
+    for(const g of groups.values()){
+     const tags=tagList({tags:[challenge?'比赛挑战':'罚球专项',label]});
+     d.shots.push({...meta(t),sessionId:s.id,recordedAt:iso(t),elapsedMs:s.elapsedMs,...g,rpe:null,tags});
+    }
+    validate(d);return s.id;
+   });
+  },
   saveFilm(m,baseline,marks,tags=[]){
    if(!this.ready||m.owner!==key)throw Error('请切换回录制时的账号。');
    return change((d,t)=>{
@@ -1729,8 +1751,14 @@ function dialog(title,body){
  $('dialog').innerHTML='<div class="title"><h2 id="dialogTitle">'+title+'</h2><button class="round" data-close aria-label="关闭">'+icon('close')+'</button></div>'+body;
  $('overlay').hidden=false;document.body.style.overflow='hidden';$('dialog').scrollTop=0;
  $('dialog').focus({preventScroll:true});
+ window.studio?.motion?.present();
+}
+function requestDialogClose(){
+ if(window.studio?.motion)window.studio.motion.requestClose();
+ else closeDialog();
 }
 function closeDialog(){
+ window.studio?.motion?.dismiss();
  restoreEntry();
  $('overlay').hidden=true;document.body.style.overflow='';$('dialog').innerHTML='';
  if(focusBefore?.isConnected)focusBefore.focus({preventScroll:true});
@@ -1739,10 +1767,10 @@ function confirmAction(title,desc,label,fn,risk=false){
  dialog(title,'<p class="muted" id="message"></p><div class="actions"><button class="btn" data-close>取消</button><button id="confirm" class="btn primary '+(risk?'red':'')+'">'+label+'</button></div>');
  $('message').textContent=desc;$('confirm').onclick=()=>attempt(()=>{closeDialog();fn()});
 }
-$('overlay').addEventListener('click',e=>{if(e.target===$('overlay')||e.target.closest('[data-close]'))closeDialog()});
+$('overlay').addEventListener('click',e=>{if(e.target===$('overlay')||e.target.closest('[data-close]'))requestDialogClose()});
 document.addEventListener('keydown',e=>{
  if($('overlay').hidden)return;
- if(e.key==='Escape')closeDialog();
+ if(e.key==='Escape')requestDialogClose();
  if(e.key==='Tab'){
   const focusables=Array.from($('dialog').querySelectorAll('button,input,select,a')).filter(e=>!e.disabled&&e.offsetWidth);
   const first=focusables[0],last=focusables[focusables.length-1];
@@ -2004,13 +2032,18 @@ function groupBars(rows){
   return '<i style="height:'+Math.max(7,Math.round(rate))+'%;background:'+heat(rate).color+'"></i>';
  }).join('')+'</span>';
 }
+function historyListHTML(list){
+ const groups=new Map();
+ for(const r of store.rows()){if(!groups.has(r.sessionId))groups.set(r.sessionId,[]);groups.get(r.sessionId).push(r)}
+ return '<div class="pagetop"><h1>训练历史</h1><button class="textbtn" data-settings>'+icon('settings')+'数据管理</button></div><div class="card">'+
+  (list.length?list.map(s=>'<button class="historyRow" data-session="'+s.id+'"><div class="grow"><strong>'+when(s.startedAt,true)+'</strong> '+(!s.endedAt?'<span class="tag">本次</span>':'')+'<div class="muted">'+duration(store.elapsed(s))+' · '+s.count+' 组 · '+s.attempted+' 投 '+s.made+' 中</div></div>'+groupBars(groups.get(s.id)||[])+'<b class="histRate">'+pct(s.rate)+'</b>'+icon('next')+'</button>').join(''):emptyView('history','还没有训练记录','开始训练并记录一组，之后可以在这里回顾。'))+'</div>';
+}
 function renderHistory(){
  const list=store.sessions(),s=list.find(s=>s.id===ui.session);
- const groups=new Map();if(!s)for(const r of store.rows()){if(!groups.has(r.sessionId))groups.set(r.sessionId,[]);groups.get(r.sessionId).push(r)}
  if(!s){
   ui.session=null;
-  $('history').innerHTML='<div class="pagetop"><h1>训练历史</h1><button class="textbtn" data-settings>'+icon('settings')+'数据管理</button></div><div class="card">'+
-  (list.length?list.map(s=>'<button class="historyRow" data-session="'+s.id+'"><div class="grow"><strong>'+when(s.startedAt,true)+'</strong> '+(!s.endedAt?'<span class="tag">本次</span>':'')+'<div class="muted">'+duration(store.elapsed(s))+' · '+s.count+' 组 · '+s.attempted+' 投 '+s.made+' 中</div></div>'+groupBars(groups.get(s.id)||[])+'<b class="histRate">'+pct(s.rate)+'</b>'+icon('next')+'</button>').join(''):emptyView('history','还没有训练记录','开始训练并记录一组，之后可以在这里回顾。'))+'</div>';
+  $('history').innerHTML=historyListHTML(list);
+  window.studio?.league.history(null);
   return;
  }
  $('history').innerHTML='<div class="pagetop"><button class="textbtn" id="backHistory">'+icon('back')+'全部训练</button><button class="textbtn danger" id="deleteSession" '+(!s.endedAt?'hidden':'')+'>'+icon('bin')+'删除本次训练</button></div>'+
@@ -2020,6 +2053,7 @@ function renderHistory(){
   const replay=document.createElement('button');replay.className='btn outline';replay.textContent='逐球回看与改判';
   replay.onclick=()=>videoReview.open(s.id);$('history').querySelector('.summary').after(replay);
  }
+ window.studio?.league.history(s.id);
  $('backHistory').onclick=()=>{ui.session=null;go('history')};
  $('openAnalysis').onclick=()=>{ui.period=s.id;ui.anZone=null;ui.trendZone=null;go('analysis')};
  $('deleteSession').onclick=()=>confirmAction('删除这次训练？','将移除该次训练及其全部 '+s.count+' 组记录。','确认删除',()=>{store.remove(s.id,true);ui.session=null;render();notify('已删除该次训练')},true);
@@ -2085,10 +2119,11 @@ function renderAnalysis(){
  if(s)$('filterInfo').innerHTML='<b>单次训练 · '+when(s.startedAt,true)+'</b><button class="textbtn" data-session="'+s.id+'">返回明细'+icon('next')+'</button>';
  const a=store.analyze(ui.period);
  $('analysisContent').hidden=!a.count;$('analysisEmpty').hidden=!!a.count;
+ window.studio?.league.analysis(ui.period);
  window.studio?.emptyLinks();
  if(!a.count){
   if(plot){plot.destroy();plot=null}
-  $('analysisEmpty').innerHTML=emptyView('chart','这段时间还没有记录','记录投篮后，在这里查看薄弱区域和不同训练阶段的命中率。')+'<div class="row" style="justify-content:center"><button class="textbtn orange" data-settings>数据管理与示例</button></div>';return;
+  $('analysisEmpty').innerHTML=emptyView('chart',$('freeAnalysis').hidden?'这段时间还没有记录':'这段时间还没有运动战记录','记录投篮后，在这里查看薄弱区域和不同训练阶段的命中率。')+'<div class="row" style="justify-content:center"><button class="textbtn orange" data-settings>数据管理与示例</button></div>';return;
  }
  $('summary').innerHTML=[[pct(a.rate),'命中率'],[a.made+' / '+a.attempted,'命中 / 出手'],[a.count,'完成组数'],[a.sessionCount,'训练次数']].map(([v,k])=>'<div><b>'+v+'</b><span>'+k+'</span></div>').join('');
  if(!a.rank.some(z=>z.id===ui.trendZone))ui.trendZone=null;
@@ -3844,10 +3879,12 @@ function render(){
  window.studio?.paint();
 }
 function go(page){
+ const previous=ui.page,fromList=previous==='history'&&!$('backHistory');
  window.studio?.depart(page);
  if($('dialog').classList.contains('fast'))closeDialog();
  if(ui.page==='video'&&page!=='video')videoReview.leave();
  ui.page=page;render();window.scrollTo(0,0);if(page==='video')videoPage();
+ window.studio?.motion?.navigate(previous,fromList);
 }
 document.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;
@@ -3874,6 +3911,8 @@ document.querySelectorAll('.legend').forEach(el=>el.innerHTML=legend());
 <script src="./review.js"></script>
 <link rel="stylesheet" href="./studio.css">
 <script src="./camp.js"></script>
+<script src="./league.js"></script>
+<script src="./music.js"></script>
 <script src="./studio.js"></script>
 <script>
 const videoReview=typeof startReview==='function'?startReview():{
