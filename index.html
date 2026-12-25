@@ -7,7 +7,7 @@
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#0b1424">
 <title>投篮热区追踪器</title>
-<meta name="app-version" content="5.4.0">
+<meta name="app-version" content="5.4.1">
 <meta name="description" content="记下每一组投篮，查看半场热区、命中率和训练趋势。支持离线记分与分段录像。">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="投篮热区">
@@ -33,7 +33,7 @@ function takeLoginReturn(){
 const loginReturn=takeLoginReturn();
 const CONFIG = {
   // 与 sw.js 发布版本、清单路径及二维码保持一致。默认不设置训练目标。
-  release:'5.4.0', checkEvery:60*60*1000, privacyDate:'2026 年 12 月 19 日',
+  release:'5.4.1', checkEvery:60*60*1000, privacyDate:'2026 年 12 月 24 日',
   maxGoal:9999, quickGoals:[50,100,200],publicSite:'https://dennis-sosa.github.io/shot-heatmap/',
   chartIntegrity:'sha384-jb8JQMbMoBUzgWatfe6COACi2ljcDdZQ2OxczGA3bGNeWe+6DChMTBJemed7ZnvJ',
   localQR:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAR8AAAEfCAAAAABdPJ2RAAAEtUlEQVR4nO3YwXbbOhAEUf//TzsrLqhDlWoAOk6k6p3FAaZx3ybnfX0XytdvF/jHkw8nH04+nHw4+XDy4eTDyYeTDycfTj6cfDj5cPLh5MPJh5MPJx9OPpx8OPlw8uHkw8mHkw8nHw76fE1Dt9Bfl7eMr761dT58dT58dT58dT58dT58dT589cCHRu6ZJMLzj+Kdt7bOJ5+d1vnks9M6n3x2Wg98xp38W+iyy5HV46J1Pvnkk08++eQjNgkmsXbwpHzyyScfOpfP4y355HODj9gnrh7z5nNz62NE9N3clE8+O5vyyWdn06f4+En/l49nWm19PbJ5/nIyH57Mhyfz4cl8eDIfnvwwH5/Lvb/017h1Ptw6H26dD7fOh1vnw63z4dZzn3viX3b+0T9JvHO5/E9c+rAiH16RD6/Ih1fkwyvy4RVv6yPKXNYWP64+frxvTnLejh/zyYeTDycfTj6cfDgDn/GTRO3Vv8Q+4WNG/Pl8+Hw+fD4fPp8Pn8+Hz+cziegk1tOdq4vGk1jJt6e35MNvyYffkg+/JR9+Sz78ls/02XyuyKart1stn8+LDWL9uPZgfT68Ph9enw+vz4fXv4MPrbin4eY3X0Lc+bABP+aTDycfTj6cfDj5cOb/9+Gymj8nLvN3+qv98YdJ+uif5M+Jy/LJ5+k5cVk++Tw9Jy7L5018RG0aEUVp7fjHyy4U00UUzYeL5sNF8+Gi+XDRfLhoPgtFaYWoTZeJv+4Zobcfk/gxn3w4+XDy4eTDyYez/O+fy29i73iEFq1S5JNPPq8X5ZPPq5F8eOS/8VldPygDk7cy5ZNPPtAlH+6SD3fJh7v8Uz6rP9LLxL7xpHi173IcELet/jjulE8+O53yyWenUz7v5SOq0fqfuIV+9Lw++XDy4eTDyYeTDycfzuARXzp0Gb1lfNnl8cHjXx/IJx/5vusRfz6fSYt88vnOZ8tndYWXXEUTa6mumDwOrMKcF4oWPv4WWkt1xeRxYBXmvFC08PG30FqqKyaPA6sw54WihY+/hdZSXTF5HFiFOS8ULXz8LbSW6orJ48AqzHmhaOHjb6G1VFdMHgdWYc4LRQsffwutpbpi8jggHk/txVvo6su/xIbxpHjDdU/8mE8++bz6EQnwYz755PPqRySgj/R4f8CPbF7tCX3y4eTDyYeTDycfTj4cU4ZW0Du9D/0XoG/jy8bJh5MPJx9OPpx8OPlwlg/ipXuulyNjNFpEzR5G9KMHyYeTDycfTj6cfDif4nPZgiIuo2r3vFNIirrHcfGkfPhJ+fCT8uEn5cNPyoeflI96kp+kMv5OH+E6/naMrO6lyXx4Mh+ezIcn8+HJfHjyM31WX72q7H+8bCbq5pPP02b55CN/zCefp5Nv6EPrx0X9ZbTB73u4DD/mkw8nH04+nHw4+XD+wr9/VquNK/kDg9arZfLJ5zuffPLJx1XyBwatfZnNSXKliEWb5tgaP+aTDycfTj6cfDj5cAZP8m9Z7UvnBJr/5gvm86KS6JsP982H++bDffPhvvmUZ8mHkw8nH04+nHw4+XDy4eTDyYeTDycfTj6cfDj5cPLh5MPJh5MPJx9OPpx8OPlw8uHkw8mHkw8nH84fjcHVP3rL9QMAAAAASUVORK5CYII=',
@@ -2722,6 +2722,7 @@ const cloud=createCloud(CONFIG,store,{
   else notify('已切回未登录的本机资料库。');
  },
  access(){
+  window.studio?.music?.accessChanged();
   syncNotice();uploadControls();renderClips();
   if(cloud.access==='allowed'){pump();if(ui.page==='video')videoReview.refresh()}else videoReview.reset();
  },
@@ -3691,6 +3692,7 @@ function privacyDialog(){
  dialog('隐私与账号','<div class="legal"><p class="note">投篮热区追踪器 · '+CONFIG.privacyDate+' 更新</p>'+
  '<h3>训练数据</h3><p>访客记录和档案保存在当前浏览器。登录后，邮箱、运动员档案、训练时间、区域、进球数、体感和标签随账号保存在 Supabase。云端以账号隔离。访客训练需要你确认才合并。</p>'+
  '<h3>摄像头和录像</h3><p>点开摄像头后才申请权限，只录画面。分段视频和区域时间线保存在本机。默认手动上传，开启自动上传后，获授权的账号会把文件传至私有存储桶。服务端验证身份后签发临时上传地址。勾选授权后，新录制且符合条件的训练视频会临时上传至 OpenAI Files，通过 GPT‑6.3 Astra 分析。服务端不发送账号和换区清单，推理请求关闭结果存储，结束后请求删除临时文件，并为文件设置一小时到期时间。服务商的安全日志保留规则仍适用。判球结果、置信度和改判保存在私有桶，回放使用临时链接。确认同步后，逐球记录写入当前训练账号。删除本机录像或训练记录不会删除桶中的文件和报告。</p>'+
+ '<h3>训练音乐</h3><p>自行添加的音乐只保存在本机。已配置私人歌单的账号登录后可联网选曲。歌单和歌曲在私有存储中加密保存，服务端核验账号后才返回内容。退出或切换账号会停止播放并释放当前私人歌曲。音乐不写入训练备份。</p>'+
  '<h3>离线使用</h3><p>设备会缓存网页、图标、图表和登录组件。站点由 GitHub Pages 托管，组件由 jsDelivr 提供，验证和上传使用 Supabase、Cloudflare 服务。联网时这些服务会收到必要的网络请求信息。打开球星训练时，会从 ESPN 和 NBA 加载球员照片和队徽。图片请求不附带训练记录或账号信息。页面没有广告跟踪。</p>'+
  '<h3>保存与删除</h3><p>记录保留至你删除。同步删除会保留删除标记和记录内容，防止旧设备恢复记录。清除网站数据会丢失本机记录和未上传录像。退出登录只切换资料库，在公用设备上请先备份后清除网站数据。</p>'+
  '<button class="btn full" data-settings>备份与数据管理</button>'+

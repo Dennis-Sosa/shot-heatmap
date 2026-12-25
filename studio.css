@@ -498,6 +498,8 @@ body.sheetDrag main,body.sheetDrag #overlay{transition:none}
 #musicTracks [data-song]{flex:1;min-height:51px;gap:11px;text-align:left;min-width:0;justify-content:flex-start;white-space:normal}
 #musicTracks [data-song] span{flex:1;overflow-wrap:anywhere}
 #musicTracks .icon,#musicTracks small{color:var(--dim);font-size:13px}
+#musicTracks .musicLock{font-size:11px;font-weight:650;padding:3px 8px;border-radius:99px;background:var(--soft);white-space:nowrap}
+#musicTracks .active .musicLock{color:inherit}
 #musicTracks .active,#musicTracks .active .icon{font-weight:700;color:var(--orange)}
 @media(max-width:800px){
  #trainingTools>button,#matchActions>button{padding:7px 10px;gap:8px;font-size:14px}
