@@ -189,21 +189,13 @@ function startLeague(state,motion){
  function free(p=null){
   const c=state().data.competition;
   const [m,a]=c.free[p?.id]||[0,0];
-  let n=10;
-  dialog('罚球专项',`<div id="freeSetup"><div class="leagueHeading"><span>${p?p.cn:'自由练习'} · 正式罚球</span><h2 id="ftGoal"></h2>
-   <p>${a?'赛季 '+m+' / '+a+' · FT '+pct2(100*m/a):'每罚中一球得 1 分，单独保存'}</p></div>
-   <div id="freeSizes" class="segmented">${options([[0,'自由'],[10,'10 罚'],[20,'20 罚'],[50,'50 罚']],n)}</div>
-   <button class="btn primary full" id="startFT">开始罚球</button>
-   <div class="between"><button class="textbtn" id="logFT">我的罚球记录</button><button class="textbtn orange" id="seeFT">罚球 TOP 20</button></div></div>`);
-  function update(){
-   $('ftGoal').textContent=n?(a?'目标 '+n+' 罚 '+Math.round(n*m/a)+' 中':n+' 次罚球'):'不限球数';
-   for(const b of $('freeSizes').children)mark(b,Number(b.dataset.choice)===n);
-  }
-  update();
-  $('freeSizes').onclick=e=>{const b=e.target.closest('button');if(b){n=+b.dataset.choice;update()}};
-  $('startFT').onclick=()=>run({label:p?p.short+' · '+(n?n+' 罚':'自由练习'):'自由练习',limit:n,goal:n&&a?Math.round(n*m/a):null});
-  $('logFT').onclick=()=>log();
-  $('seeFT').onclick=()=>{closeDialog();if(ui.page!=='camp')$('toCamp').click();$('campFT').click();window.scrollTo(0,0)};
+  window.studio.groups({
+   name:p?p.short+' · 正式罚球':'正式罚球',
+   goal:n=>a&&n?'目标 '+n+' 罚 '+Math.round(n*m/a)+' 中 · FT '+pct2(100*m/a):'单独计算罚球命中率',
+   partner:n=>run({label:p?p.short+' · '+(n?n+' 罚':'自由练习'):'自由练习',limit:n,goal:n&&a?Math.round(n*m/a):null}),
+   log:()=>log(),
+   rank:()=>{closeDialog();if(ui.page!=='camp')$('toCamp').click();$('campFT').click();window.scrollTo(0,0)}
+  });
  }
  function game(p){
   const {data}=state(),games=data.competition.matches[p.id];

@@ -7,7 +7,7 @@
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#0b1424">
 <title>投篮热区追踪器</title>
-<meta name="app-version" content="5.4.1">
+<meta name="app-version" content="5.5.0">
 <meta name="description" content="记下每一组投篮，查看半场热区、命中率和训练趋势。支持离线记分与分段录像。">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="投篮热区">
@@ -33,7 +33,7 @@ function takeLoginReturn(){
 const loginReturn=takeLoginReturn();
 const CONFIG = {
   // 与 sw.js 发布版本、清单路径及二维码保持一致。默认不设置训练目标。
-  release:'5.4.1', checkEvery:60*60*1000, privacyDate:'2026 年 12 月 24 日',
+  release:'5.5.0', checkEvery:60*60*1000, privacyDate:'2026 年 12 月 24 日',
   maxGoal:9999, quickGoals:[50,100,200],publicSite:'https://dennis-sosa.github.io/shot-heatmap/',
   chartIntegrity:'sha384-jb8JQMbMoBUzgWatfe6COACi2ljcDdZQ2OxczGA3bGNeWe+6DChMTBJemed7ZnvJ',
   localQR:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAR8AAAEfCAAAAABdPJ2RAAAEtUlEQVR4nO3YwXbbOhAEUf//TzsrLqhDlWoAOk6k6p3FAaZx3ybnfX0XytdvF/jHkw8nH04+nHw4+XDy4eTDyYeTDycfTj6cfDj5cPLh5MPJh5MPJx9OPpx8OPlw8uHkw8mHkw8nHw76fE1Dt9Bfl7eMr761dT58dT58dT58dT58dT58dT589cCHRu6ZJMLzj+Kdt7bOJ5+d1vnks9M6n3x2Wg98xp38W+iyy5HV46J1Pvnkk08++eQjNgkmsXbwpHzyyScfOpfP4y355HODj9gnrh7z5nNz62NE9N3clE8+O5vyyWdn06f4+En/l49nWm19PbJ5/nIyH57Mhyfz4cl8eDIfnvwwH5/Lvb/017h1Ptw6H26dD7fOh1vnw63z4dZzn3viX3b+0T9JvHO5/E9c+rAiH16RD6/Ih1fkwyvy4RVv6yPKXNYWP64+frxvTnLejh/zyYeTDycfTj6cfDgDn/GTRO3Vv8Q+4WNG/Pl8+Hw+fD4fPp8Pn8+Hz+cziegk1tOdq4vGk1jJt6e35MNvyYffkg+/JR9+Sz78ls/02XyuyKart1stn8+LDWL9uPZgfT68Ph9enw+vz4fXv4MPrbin4eY3X0Lc+bABP+aTDycfTj6cfDj5cOb/9+Gymj8nLvN3+qv98YdJ+uif5M+Jy/LJ5+k5cVk++Tw9Jy7L5018RG0aEUVp7fjHyy4U00UUzYeL5sNF8+Gi+XDRfLhoPgtFaYWoTZeJv+4Zobcfk/gxn3w4+XDy4eTDyYez/O+fy29i73iEFq1S5JNPPq8X5ZPPq5F8eOS/8VldPygDk7cy5ZNPPtAlH+6SD3fJh7v8Uz6rP9LLxL7xpHi173IcELet/jjulE8+O53yyWenUz7v5SOq0fqfuIV+9Lw++XDy4eTDyYeTDycfzuARXzp0Gb1lfNnl8cHjXx/IJx/5vusRfz6fSYt88vnOZ8tndYWXXEUTa6mumDwOrMKcF4oWPv4WWkt1xeRxYBXmvFC08PG30FqqKyaPA6sw54WihY+/hdZSXTF5HFiFOS8ULXz8LbSW6orJ48AqzHmhaOHjb6G1VFdMHgdWYc4LRQsffwutpbpi8jggHk/txVvo6su/xIbxpHjDdU/8mE8++bz6EQnwYz755PPqRySgj/R4f8CPbF7tCX3y4eTDyYeTDycfTj4cU4ZW0Du9D/0XoG/jy8bJh5MPJx9OPpx8OPlwlg/ipXuulyNjNFpEzR5G9KMHyYeTDycfTj6cfDif4nPZgiIuo2r3vFNIirrHcfGkfPhJ+fCT8uEn5cNPyoeflI96kp+kMv5OH+E6/naMrO6lyXx4Mh+ezIcn8+HJfHjyM31WX72q7H+8bCbq5pPP02b55CN/zCefp5Nv6EPrx0X9ZbTB73u4DD/mkw8nH04+nHw4+XD+wr9/VquNK/kDg9arZfLJ5zuffPLJx1XyBwatfZnNSXKliEWb5tgaP+aTDycfTj6cfDj5cAZP8m9Z7UvnBJr/5gvm86KS6JsP982H++bDffPhvvmUZ8mHkw8nH04+nHw4+XDy4eTDyYeTDycfTj6cfDj5cPLh5MPJh5MPJx9OPpx8OPlw8uHkw8mHkw8nH84fjcHVP3rL9QMAAAAASUVORK5CYII=',
@@ -1047,7 +1047,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
     </div>
     <div class="court" id="court" role="group" aria-label="点选投篮区域"></div>
     <div class="legend" id="liveLegend"></div>
-    <div id="zoneStrip"><div><div id="zoneFocus"></div><div id="zoneNumbers"></div></div><button class="btn primary" id="beginGroup" data-icon="plus">记一组</button></div>
+    <div id="zoneStrip"><div><div id="zoneFocus"></div><div id="zoneNumbers"></div></div><button class="btn primary" id="beginGroup" aria-live="polite" data-icon="plus">按组记分</button></div>
    </article>
    <span id="entryAnchor" hidden></span><article class="card" id="entry">
     <div class="title"><h2 data-icon="bolt">快速记录</h2><div class="row tagTools"><button id="tagToggle" class="textbtn" aria-expanded="false" aria-controls="tagRow">＋标签</button><button class="pin" id="chooseZone"></button></div></div>
@@ -1241,7 +1241,7 @@ function createStore(getStorage, cfg) {
   bytes[6]=(bytes[6]&15)|64; bytes[8]=(bytes[8]&63)|128;
   return Array.from(bytes,(n,i)=>([4,6,8,10].includes(i)?'-':'')+n.toString(16).padStart(2,'0')).join('');
  };
- const meta=t=>({id:uuid(),createdAt:iso(t),updatedAt:iso(t),deletedAt:null});
+ const meta=(t,id=uuid())=>({id,createdAt:iso(t),updatedAt:iso(t),deletedAt:null});
  const running=(data)=>data.sessions.find(s=>!s.deletedAt&&!s.endedAt);
  const source=()=>demo?sample:db;
  const current=()=>running(source());
@@ -1347,18 +1347,39 @@ function createStore(getStorage, cfg) {
    return s.id;
   });
  }
- function save(values,id=null){
+ function shotFields(values,free=false){
   const {zoneId,attempted,made,rpe}=values;
-  const fields={zoneId,attempted,made,rpe,tags:tagList(values)};validateShot(fields);
+  const fields={zoneId,attempted,made,rpe,tags:tagList(values)};
+  validateShot(fields,free);
+  if(free&&zoneId!=='free')throw Error('罚球专项只能记录正式罚球。');
+  return fields;
+ }
+ // Validate the entire batch before changing the session. One write, one row per set.
+ function saveGroups(groups,freeStart=null){
+  const free=freeStart!==null;
+  if(!Array.isArray(groups)||!groups.length)throw Error('请先添加一组。');
+  if(free&&(!whole(freeStart)||locked||!storage||demo))throw Error('请先回到可保存的个人资料库。');
+  const rows=groups.map(v=>shotFields(v,free));
   return change((d,t)=>{
-   if(id){
-    const row=d.shots.find(r=>r.id===id&&!r.deletedAt);
-    if(!row)throw Error('这组记录已不存在。');
-    Object.assign(row,fields,{updatedAt:iso(t)});return row.id;
-   }
-   const s=running(d)||addSession(d,t);
-   const row={...meta(t),sessionId:s.id,recordedAt:iso(t),elapsedMs:elapsed(s,t),...fields};
-   d.shots.push(row);s.updatedAt=iso(t);return row.id;
+   const s=free?addSession(d,Math.min(t,freeStart)):running(d)||addSession(d,t);
+   const elapsedMs=elapsed(s,t);
+   if(free){s.endedAt=iso(t);s.runningSince=null;s.elapsedMs=elapsedMs}
+   s.updatedAt=iso(t);
+   // Sync sorts ties by UUID. Assign the new IDs in that order, keeping the real save time.
+   const ids=rows.map(uuid).sort();
+   return rows.map((fields,i)=>{
+    const row={...meta(t,ids[i]),sessionId:s.id,recordedAt:iso(t),elapsedMs,...fields};
+    d.shots.push(row);return row.id;
+   });
+  });
+ }
+ function save(values,id=null){
+  if(!id)return saveGroups([values])[0];
+  const fields=shotFields(values);
+  return change((d,t)=>{
+   const row=d.shots.find(r=>r.id===id&&!r.deletedAt);
+   if(!row)throw Error('这组记录已不存在。');
+   Object.assign(row,fields,{updatedAt:iso(t)});return row.id;
   });
  }
  function remove(id,isSession=false){
@@ -1558,7 +1579,7 @@ function createStore(getStorage, cfg) {
   if(changed)commit(next,false,true);
   return {changed,pending};
  }
- return {timer,save,remove,validate,elapsed,current,sessions,rows,totals,zones,analyze,loadDemo,
+ return {timer,save,saveGroups,remove,validate,elapsed,current,sessions,rows,totals,zones,analyze,loadDemo,
   leaveDemo(){demo=false;sample=null},
   get demo(){return demo},get warning(){return demo?'':problem},get theme(){return preferences.theme},
   setTheme(v){preferences.theme=v;try{storage?.setItem(cfg.key+'.theme',v)}catch{}},
@@ -1721,7 +1742,16 @@ const zoneName=id=>CONFIG.zones.find(z=>z.id===id).name;
 const heat=n=>n===null?null:CONFIG.heat.filter(h=>n>=h.from).pop();
 const nav=[['train','target','训练'],['analysis','chart','分析'],['history','history','历史'],['video','camera','录像'],['me','player','我的']];
 const fresh=()=>({zoneId:CONFIG.initialZone,attempted:CONFIG.initialAttempts,made:null,rpe:null,tags:[],custom:false});
-const ui={page:'train',scope:'current',period:'all',record:fresh(),session:null,anZone:null,trendZone:null};
+function nextGroup(last=store.rows('current').at(-1)){
+ const v=fresh();
+ if(!last)return v;
+ v.zoneId=last.zoneId;
+ if(!filmMark(last)&&!last.tags?.some(t=>t==='AI 判球'||t==='逐球记分')){
+  v.attempted=last.attempted;v.custom=!CONFIG.attempts.includes(v.attempted);
+ }
+ return v;
+}
+const ui={page:'train',scope:'current',period:'all',record:nextGroup(),session:null,anZone:null,trendZone:null};
 let toastTimer,focusBefore,plot=null;
 function notify(message){
  $('toast').textContent=message;$('toast').hidden=false;clearTimeout(toastTimer);
@@ -1736,6 +1766,7 @@ function restoreEntry(){
  $('entryAnchor').after($('entry'));$('dialog').classList.remove('fast');
 }
 function showQuickEntry(){
+ if(window.studio)return studio.groups();
  if(!matchMedia('(max-width:800px)').matches){
   $('entry').scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
   return;
@@ -1825,20 +1856,33 @@ function floorSVG(id){
  '<path d="M0 155H86M514 155H600M86 128H514M220 180V264L147 400M380 180V264L453 400" stroke="#d2e7ff" stroke-opacity=".36" stroke-dasharray="6 6" stroke-width="1.8"/>'+
  '<g id="line'+id+'"></g><path d="M265 30H335" stroke="#071424" stroke-width="8" opacity=".32" stroke-linecap="round"/><path d="M266 27H334" stroke-width="8" stroke-linecap="round"/><path d="M300 28V38" stroke="#ed4f15" stroke-width="6"/><circle cx="300" cy="50" r="15" stroke="#fff" fill="#fff" fill-opacity=".3" stroke-width="7"/><circle cx="300" cy="50" r="15" stroke="#f0551d" stroke-width="4.5"/></g></svg><div class="labels" id="labels'+id+'"></div>';
 }
+// Preserve the SVG, tap targets and keyboard focus when only a score or selection changes.
 function drawCourt(id,stats,selected){
  const board=$(id);
- if(!board.firstChild)board.innerHTML=floorSVG(id);
- $('fill'+id).innerHTML=stats.map(z=>{
+ if(!board.firstChild){
+  board.innerHTML=floorSVG(id);
+  $('fill'+id).innerHTML=CONFIG.zones.map(z=>`<path data-zone="${z.id}" d="${z.path}"/>`).join('');
+  $('labels'+id).innerHTML=CONFIG.zones.map(z=>`<button type="button" data-zone="${z.id}" style="left:${z.x/6}%;top:${z.y/4}%"></button>`).join('');
+  $('line'+id).innerHTML='<path stroke-linejoin="round" stroke-width="4.5"/>';
+ }
+ const fills=$('fill'+id).children,labels=$('labels'+id).children,line=$('line'+id).firstElementChild;
+ const byId=new Map(stats.map(z=>[z.id,z]));
+ const active=byId.get(selected);
+ line.setAttribute('d',active?.path||'');
+ line.setAttribute('stroke',active?.count?'#fff':'#ff9154');
+ CONFIG.zones.forEach(({id},i)=>{
+  const z=byId.get(id),sel=id===selected,scored=z.rate!==null,b=labels[i];
+  const state=[z.made,z.attempted,sel].join('/');
+  if(b.dataset.state===state)return;
+  b.dataset.state=state;
   const c=heat(z.rate);
-  return '<path data-zone="'+z.id+'" d="'+z.path+'" fill="'+(c?c.color:selected===z.id?'#ff792d':'#fff')+'" fill-opacity="'+(c?.color?'.83':selected===z.id?'.49':'0')+'"/>';
- }).join('');
- const active=stats.find(z=>selected===z.id);
- $('line'+id).innerHTML=active?'<path stroke="'+(active.count?'#fff':'#ff9154')+'" stroke-linejoin="round" stroke-width="4.5" d="'+active.path+'"/>':'';
- $('labels'+id).innerHTML=stats.map(z=>{
-  const sel=z.id===selected,scored=z.rate!==null;
+  fills[i].setAttribute('fill',c?c.color:sel?'#ff792d':'#fff');
+  fills[i].setAttribute('fill-opacity',c?'.83':sel?'.49':'0');
   const desc=z.name+'，'+(scored?z.made+' 中，共 '+z.attempted+' 球，命中率 '+pct(z.rate):'未记录');
-  return '<button type="button" title="'+desc+'" aria-label="'+desc+'" aria-pressed="'+sel+'" data-zone="'+z.id+'" class="zone '+(scored?'scored ':'')+(sel?'selected ':'')+(z.y<200?'tight':'')+'" style="left:'+z.x/6+'%;top:'+z.y/4+'%;'+'">'+(scored?'<b><span class="fullRate">'+pct(z.rate)+'</span><span class="compactRate">'+Math.round(z.rate)+'%</span></b><span>'+z.label+'</span>':(sel?icon('check'):'')+z.label)+'</button>';
- }).join('');
+  b.title=desc;b.setAttribute('aria-label',desc);b.setAttribute('aria-pressed',String(sel));
+  b.className='zone '+(scored?'scored ':'')+(sel?'selected ':'')+(z.y<200?'tight':'');
+  b.innerHTML=scored?'<b><span class="fullRate">'+pct(z.rate)+'</span><span class="compactRate">'+Math.round(z.rate)+'%</span></b><span>'+z.label+'</span>':(sel?icon('check'):'')+z.label;
+ });
 }
 function legend(){
  const steps=CONFIG.heat;
@@ -1939,7 +1983,7 @@ function drawTrainMap(){
  $('liveLegend').hidden=!zones.some(r=>r.count);
  $('zoneFocus').innerHTML=icon('pin')+z.name;
  $('zoneNumbers').textContent=z.count?(ui.scope==='all'?'累计 ':'本次 ')+z.attempted+' 投 '+z.made+' 中 · '+pct(z.rate):
-   rec.active?'点选球场可切换录像区域':'点球场选位置，记下这一组';
+   rec.active?'点选球场可切换录像区域':'投完再记，可连记多组';
  $('chooseZone').innerHTML=icon('pin')+zoneName(ui.record.zoneId)+icon('down');
  document.querySelectorAll('[data-scope]').forEach(b=>mark(b,ui.scope===b.dataset.scope));
 }
@@ -2156,7 +2200,7 @@ $('periods').onclick=e=>{const b=e.target.closest('button');if(b){ui.period=b.da
 
 /* 偏好与备份。先校验并预览，确认后只追加新记录。 */
 function resetView(){
- ui.record=fresh();ui.anZone=null;ui.trendZone=null;ui.session=null;ui.period='all';ui.scope='current';
+ ui.record=nextGroup();ui.anZone=null;ui.trendZone=null;ui.session=null;ui.period='all';ui.scope='current';
 }
 function switchDemo(on){
  if(recBusy()||rec.pending)return notify('请先结束录像或上传。');
@@ -3904,7 +3948,13 @@ window.addEventListener('storage',e=>{
  if(e.key===store.key+'.backup')backupNotice();
  if(e.key===store.key+'.athlete')renderGoals();
  if(e.key===CONFIG.key+'.auth.'+cloud.project?.ref)cloud.reconnect();
- if(e.key===store.key){store.refresh();if(!store.demo){closeDialog();render();notify('其他页面更新了记录');cloud.schedule()}}
+ if(e.key===store.key){
+  store.refresh();
+  if(!store.demo){
+   if($('groupPad')?.dataset.dirty!=='yes')closeDialog();
+   render();notify('其他页面更新了记录');cloud.schedule();
+  }
+ }
 });
 $('navigation').innerHTML=nav.map(([id,i,name])=>'<button data-go="'+id+'">'+icon(i)+name+'</button>').join('');
 document.querySelectorAll('[data-icon]').forEach(el=>el.insertAdjacentHTML('afterbegin',icon(el.dataset.icon)));

@@ -625,19 +625,198 @@ function startPractice(motion){
  },reset(){ranked=false;player=players[0];size=20;source='all';focus='';back='train'}};
 }
 
+// A number adds a completed set to the tray. No synthetic per-shot events.
+let groupFeedback;
+function openGroupPad(partner,free=null){
+ if(recBusy())return notify('请先结束拍摄或关闭预览。');
+ if(free&&!store.ready)return notify('请先回到可保存的个人资料库。');
+ const started=Date.now(),key=store.key,sid=store.current()?.id,demo=store.demo;
+ const sizes=free?[5,10,20,50]:CONFIG.attempts,unit=free?'罚':'投';
+ const draft=free?fresh():ui.record;
+ let n=draft.attempted,zone=free?'free':draft.zoneId,saved=false;
+ const groups=[];
+ const validSize=()=>Number.isInteger(n)&&n>0&&n<=CONFIG.maxAttempts;
+ const choices=sizes.includes(n)||!validSize()?sizes:[...sizes,n].sort((a,b)=>a-b);
+ const options=choices.map(k=>`<button data-size="${k}" aria-label="每组 ${k} ${unit}">${k}</button>`).join('');
+ const selector=free?'<b id="groupFT"></b>':`<label id="groupSpot">${icon('pin')}<select id="groupZone" aria-label="下一组的投篮区域">${CONFIG.zones.map(z=>`<option value="${z.id}">${z.name}</option>`).join('')}</select>${icon('down')}</label>`;
+ dialog(free?'罚球专项':'按组记分',`<div id="groupPad">
+  <div class="groupBoard">
+   <div class="between">${selector}<strong id="groupTotal" role="status"></strong></div>
+   <div id="groupTray" aria-label="待保存的组"></div>
+  </div>
+  <div class="between groupLabel"><b>每组${free?'罚球':'出手'}</b>${free?'<span id="ftGoal"></span>':'<button id="groupOptions" aria-expanded="false" aria-controls="groupExtra">体感与标签'+icon('down')+'</button>'}</div>
+  ${free?'':`<div id="groupExtra" hidden><div class="faces">${CONFIG.rpe.map(r=>`<button data-effort="${r.value}">${effortBars(r)}${r.label}</button>`).join('')}</div>
+   <input class="full" id="groupTags" aria-label="本批各组标签" maxlength="${CONFIG.maxTagLength}" placeholder="添加标签，如接球投篮"><small>体感和标签会用于这次保存的每一组。</small></div>`}
+  <div id="groupSizes" class="segmented" style="--items:${choices.length+1}">${options}<button data-size="custom">自定</button></div>
+  <div id="groupCustom" hidden>
+   <label>出手数<input id="groupAttempts" type="number" inputmode="numeric" min="1" max="${CONFIG.maxAttempts}" placeholder="1–${CONFIG.maxAttempts}"></label>
+   <label>命中数<input id="groupMakes" type="number" inputmode="numeric" min="0" placeholder="进球数"></label>
+   <button class="btn" id="groupAdd">添加一组</button>
+  </div>
+  <div id="groupError" role="alert" hidden></div>
+  <div id="groupNumbers">
+   <div class="between groupLabel"><b>命中数</b><span>点一个数字，添加一组</span></div>
+   <div id="groupKeys"></div>
+  </div>
+  <div class="groupFooter"><button id="groupUndo" aria-label="撤回最后添加的一组">${icon('undo')}撤回</button><button id="groupSave" class="btn primary" disabled>保存本组</button></div>
+  ${free?'<div class="between"><button class="textbtn" id="logFT">我的罚球记录</button><button class="textbtn orange" id="seeFT">罚球 TOP 20</button></div>':''}
+ </div>
+ <div id="groupExit" hidden><h3>放弃未保存的记录？</h3><p class="note"></p><div class="actions"><button class="btn primary" id="groupKeep">继续记录</button><button class="btn danger" id="groupDrop">放弃记录</button></div></div>`);
+ const box=$('groupPad'),tray=$('groupTray'),makes=$('groupMakes'),attempts=$('groupAttempts');
+ const other=free?document.createElement('button'):partner;
+ if(free){
+  other.id='startFT';
+  other.onclick=()=>free.partner(n||0);
+  $('groupFT').textContent=free.name;
+  $('logFT').onclick=free.log;$('seeFT').onclick=free.rank;
+ }else{
+  $('groupZone').value=zone;
+  $('groupZone').onchange=e=>{
+   zone=e.target.value;videoZone(zone);drawTrainMap();syncSpots();
+  };
+  $('groupOptions').onclick=()=>{
+   const extra=$('groupExtra');
+   extra.hidden=!extra.hidden;$('groupOptions').setAttribute('aria-expanded',String(!extra.hidden));
+  };
+ }
+ other.hidden=false;other.className='groupPartner';other.textContent='同伴代记';
+ $('dialogTitle').after(other);
+ let rpe=draft.rpe,custom=false;
+ function effort(){
+  for(const b of box.querySelectorAll('[data-effort]')){
+   const on=+b.dataset.effort===rpe;
+   b.classList.toggle('selectedKey',on);b.setAttribute('aria-pressed',String(on));
+  }
+ }
+ if(!free){
+  $('groupTags').value=tagList(draft).join('、');
+  if(rpe||$('groupTags').value)$('groupOptions').click();
+  effort();
+ }
+ const typed=()=>custom&&makes.value!==''?Number(makes.value):null;
+ const typedValid=()=>validScore({attempted:n,made:typed()});
+ const staged=()=>typedValid()?groups.concat({zoneId:zone,attempted:n,made:typed()}):groups;
+ function syncSpots(){
+  tray.classList.toggle('multi',groups.some(g=>g.zoneId!==zone));
+  if(groups.length>2||tray.classList.contains('multi'))requestAnimationFrame(()=>{tray.scrollLeft=tray.scrollWidth});
+ }
+ function update(){
+  const pending=typed()!==null;
+  const list=staged();
+  const t=store.totals(list),dirty=!!(groups.length||pending||rpe||$('groupTags')?.value);
+  box.dataset.dirty=dirty?'yes':'no';
+  other.disabled=dirty||free&&n!==null&&!validSize();
+  if(free){
+   $('logFT').disabled=$('seeFT').disabled=dirty;
+   $('ftGoal').textContent=free.goal(validSize()?n:0);
+  }
+  $('groupTotal').textContent=t.count?t.count+' 组 · '+pct(t.rate):free?'独立统计':'待保存 0 组';
+  $('groupAdd').disabled=!typedValid();
+  $('groupUndo').disabled=!groups.length&&!pending;
+  $('groupSave').disabled=!t.count||pending&&!typedValid();
+  $('groupSave').textContent=t.count?'保存 '+t.count+' 组 · '+t.attempted+' '+unit+' '+t.made+' 中':'保存本组';
+  const error=custom&&n!==null&&!validSize()?'出手数应为 1 到 '+CONFIG.maxAttempts+' 的整数':pending&&!typedValid()?'请填写出手数，命中数应在 0 到出手数之间':'';
+  $('groupError').hidden=!error;$('groupError').textContent=error;
+  if(!tray.children.length)tray.textContent=custom?'填好后直接保存，或添加一组继续记':n===1?'命中点 1，未中点 0':'比如两组进了 '+Math.ceil(n*.7)+' 和 '+Math.floor(n*.6)+' 球，就依次点这两个数';
+ }
+ function remove(i){
+  groups.splice(i,1);tray.children[i].remove();syncSpots();update();
+ }
+ function add(made){
+  if(!validScore({made,attempted:n}))return;
+  groups.push({zoneId:zone,attempted:n,made});
+  const chip=document.createElement('button');
+  const name=(free?'':zoneName(zone)+' ')+made+'/'+n;
+  chip.setAttribute('aria-label','移除 '+name);
+  chip.innerHTML=(free?'':'<span>'+zoneName(zone)+'</span>')+made+'/'+n+icon('close');
+  chip.onclick=()=>remove([...tray.children].indexOf(chip));
+  if(!tray.children.length)tray.replaceChildren();
+  tray.append(chip);syncSpots();
+  makes.value='';update();
+  if(typeof nativeSend==='function')nativeSend('selection');
+ }
+ function choose(size){
+  if(typedValid())add(typed());
+  custom=size==='custom'||size>CONFIG.keypadMax;
+  n=size==='custom'?null:Number(size);
+  for(const b of $('groupSizes').children)mark(b,b.dataset.size===String(size));
+  $('groupCustom').hidden=!custom;$('groupNumbers').hidden=custom;
+  attempts.value=n??'';attempts.readOnly=size!=='custom';makes.max=n||0;
+  if(!custom){
+   // Keep short drills and non-standard set sizes evenly spread across the pad.
+   const count=n+1,columns=Math.ceil(count/Math.ceil(count/6));
+   $('groupKeys').style.setProperty('--columns',columns);
+   $('groupKeys').style.setProperty('--last',columns-(n%columns));
+   $('groupKeys').innerHTML=Array.from({length:n+1},(_,i)=>`<button data-count="${i}" aria-label="${n} ${unit} ${i} 中">${i}</button>`).join('');
+  }
+  update();
+ }
+ box.onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const d=b.dataset;
+  if(d.size){
+   if(b.classList.contains('active'))return;
+   if(typed()!==null&&!typedValid())return makes.focus();
+   const before=$('groupSizes').getBoundingClientRect().top;
+   choose(d.size);
+   const delta=before-$('groupSizes').getBoundingClientRect().top;
+   if(Math.abs(delta)>1)studio.motion.resizePad(box,delta);
+   if(custom){const input=attempts.readOnly?makes:attempts;input.focus();input.select()}
+  }
+  if('count' in d)add(+d.count);
+  if(d.effort){rpe=rpe===+d.effort?null:+d.effort;effort();update()}
+ };
+ box.oninput=()=>{
+  if(custom){n=attempts.value===''?null:Number(attempts.value);makes.max=n||0}
+  update();
+ };
+ $('groupAdd').onclick=()=>{add(typed());makes.focus({preventScroll:true})};
+ $('groupUndo').onclick=()=>{
+  if(typed()!==null){makes.value='';update()}
+  else if(groups.length)remove(groups.length-1);
+ };
+ box.requestExit=()=>{
+  box.hidden=other.hidden=true;$('groupExit').hidden=false;
+  $('groupExit').querySelector('p').textContent=$('groupTotal').textContent;
+  $('groupKeep').focus();
+ };
+ $('groupKeep').onclick=()=>{box.hidden=other.hidden=false;$('groupExit').hidden=true;$('dialog').focus()};
+ $('groupDrop').onclick=()=>studio.motion.closeGroups();
+ $('groupSave').onclick=()=>attempt(()=>{
+  if(saved||$('groupSave').disabled)return;
+  if(key!==store.key||sid!==store.current()?.id||demo!==store.demo||recBusy())throw Error('训练已变化，请重新核对。');
+  const list=staged();
+  const tags=free?['罚球专项',free.name]:$('groupTags').value;
+  store.saveGroups(list.map(g=>free?{...g,rpe:null,tags}:studio.tag({...g,rpe,tags})),free?started:null);
+  saved=true;
+  const t=store.totals(list);
+  if(free){closeDialog();render();free.log();notify('已保存 '+t.count+' 组 · '+t.attempted+' 罚 '+t.made+' 中');return}
+  ui.record=nextGroup(list.at(-1));render();
+  const button=$('beginGroup');
+  button.innerHTML=icon('check')+'已记 '+t.count+' 组';
+  clearTimeout(groupFeedback);
+  groupFeedback=setTimeout(()=>{button.innerHTML=icon('plus')+'按组记分'},1450);
+  studio.motion.closeGroups();
+ });
+ choose(validSize()?n:'custom');
+ if(validScore(draft))add(draft.made);
+}
+
 function startStudio(){
  const motion=createMotion(),practice=startPractice(motion),film=localReviewer(practice);
  const shirt='<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3Q12 8 16 3l3 1v4l2 3-1 10H4L3 11l2-3V4ZM9 11h6l-3 6"/></svg>';
  const record='<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5" fill="currentColor" stroke="none"/></svg>';
- document.querySelector('#train .banner').insertAdjacentHTML('afterend',
-  '<div id="mainActions"><button id="toFilm">'+record+'录像训练</button><button id="toCamp">'+shirt+'球星训练</button></div><div id="planBar" hidden></div>');
- if($('iosQuick'))$('mainActions').prepend($('iosQuick'));
+ document.querySelector('#train .banner').insertAdjacentHTML('afterend','<div id="planBar" hidden></div>');
+ document.querySelector('#train .grid').insertAdjacentHTML('afterend',
+  '<div id="trainingTools"><button id="freeNow"></button><button id="toCamp">'+shirt+'球星训练</button><button id="toFilm">'+record+'录像训练</button><button id="musicOpen" aria-controls="dialog"></button></div>');
+ const partner=$('iosQuick')||document.createElement('button');
+ if(partner.id)partner.remove();
  else{
-  $('mainActions').insertAdjacentHTML('afterbegin','<button id="webQuick">'+icon('bolt')+'逐球记分</button>');
-  $('webQuick').onclick=()=>{
+  partner.id='webQuick';
+  partner.onclick=()=>{
    if(recBusy()||store.current()&&!store.current().runningSince)return notify('请先停止拍摄或继续训练。');
    const sid=store.current()?.id,key=store.key,demo=store.demo,shots=[],zoneId=ui.record.zoneId;
-   dialog('逐球记分 · '+zoneName(zoneId),'<div id="tally"><div class="scoreFace"><strong id="tallyRate"></strong><div id="tallyScore" role="status"></div><div id="tallyTrail" aria-hidden="true"></div><small>最近十球 · 橙色命中，蓝色未中</small></div><div class="flowLinks"><button class="btn" id="tallyHit">'+icon('check')+'命中</button><button class="btn" id="tallyMiss">'+icon('close')+'未中</button></div><div class="between"><button class="textbtn" id="tallyUndo">撤销上一球</button><button class="btn primary" id="tallySave">保存本组</button></div></div>');
+   dialog('同伴代记 · '+zoneName(zoneId),'<div id="tally"><div class="scoreFace"><strong id="tallyRate"></strong><div id="tallyScore" role="status"></div><div id="tallyTrail" aria-hidden="true"></div><small>最近十球 · 橙色命中，蓝色未中</small></div><div class="flowLinks"><button class="btn" id="tallyHit">'+icon('check')+'命中</button><button class="btn" id="tallyMiss">'+icon('close')+'未中</button></div><div class="between"><button class="textbtn" id="tallyUndo">撤销上一球</button><button class="btn primary" id="tallySave">保存本组</button></div></div>');
    music.attach($('tally'));
    const made=()=>shots.reduce((a,b)=>a+b,0);
    const update=()=>{
@@ -661,7 +840,6 @@ function startStudio(){
  }
  $('toFilm').onclick=()=>{go('video');tab('capture')};
  $('toCamp').onclick=()=>practice.open();
- $('mainActions').insertAdjacentHTML('afterend','<div id="trainingTools"><button id="freeNow"></button><button id="musicOpen" aria-controls="dialog"></button></div>');
  const music=startTrainingMusic();
  $('freeNow').onclick=()=>practice.league.free();
  $('anZone').insertAdjacentHTML('afterend','<div class="flowLinks" id="analysisActions"></div>');
@@ -822,7 +1000,7 @@ function startStudio(){
  // Keep the consent and disabled state visible even if capacity arrives after the camera.
  new MutationObserver(status).observe($('aiEnabled'),{attributes:true,attributeFilter:['disabled']});
  motion.observe();
- return {motion,music,league:practice.league,paint,depart,reset,status,tab,analysis,board:practice.board,emptyLinks,aiLinks,tag:practice.tag,tags:practice.tags,edit:film.edit,openClip:film.openClip};
+ return {motion,music,groups:free=>openGroupPad(partner,free),league:practice.league,paint,depart,reset,status,tab,analysis,board:practice.board,emptyLinks,aiLinks,tag:practice.tag,tags:practice.tags,edit:film.edit,openClip:film.openClip};
 }
 
 // Touch interactions live above the existing actions. A drag commits through
@@ -860,7 +1038,7 @@ function createMotion(){
 
  // The moving selection is a pseudo-element, so keyboard order, names and
  // the existing button-only children of these groups remain unchanged.
- const groups='#scope,#periods,#targets,#campNav .segmented,#filmTabs,#navigation,#themes,#gameModes,#freeSizes';
+ const groups='#scope,#periods,#targets,#campNav .segmented,#filmTabs,#navigation,#themes,#gameModes,#groupSizes';
  let dragging=null;
  function sync(g){
   if(g===dragging)return;
@@ -873,34 +1051,37 @@ function createMotion(){
   s.setProperty('--thumb-y',b.offsetTop+'px');s.setProperty('--thumb-h',b.offsetHeight+'px');
   if(!g.classList.contains('sliding'))g.classList.add('sliding');
  }
- const resize=new ResizeObserver(entries=>entries.forEach(e=>sync(e.target)));
- const watch=new MutationObserver(records=>{
-  const dirty=new Set(records.map(r=>r.target.closest(groups)));
-  for(const g of dirty)if(g)sync(g);
- });
- function observe(){
-  resize.disconnect();watch.disconnect();
-  for(const g of document.querySelectorAll(groups)){
+ // A sheet only watches its own switches. Leave the page observers in place.
+ function observe(root=document){
+  const resize=new ResizeObserver(entries=>entries.forEach(e=>sync(e.target)));
+  const watch=new MutationObserver(records=>{
+   const dirty=new Set(records.map(r=>r.target.closest(groups)));
+   for(const g of dirty)if(g)sync(g);
+  });
+  for(const g of root.querySelectorAll(groups)){
    resize.observe(g);
    watch.observe(g,{attributes:true,attributeFilter:['class'],childList:true,subtree:true});
-   sync(g);
   }
+  return ()=>{resize.disconnect();watch.disconnect()};
  }
+ let unwatchPanel;
  function slide(g){
   const buttons=[...g.querySelectorAll('button:not(:disabled)')].filter(b=>b.offsetWidth);
-  const first=buttons[0],last=buttons.at(-1);
+  // Measure once, before the finger moves. Frame updates only set the thumb position.
+  const stops=buttons.map(b=>({b,x:b.offsetLeft,w:b.offsetWidth}));
+  const first=stops[0],last=stops.at(-1);
   const left=g.getBoundingClientRect().left+g.clientLeft;
   let target=null;
   return {
    move(dx,dy,x){
     dragging=g;g.classList.add('tracking');
-    target=buttons.reduce((a,b)=>Math.abs(b.offsetLeft+b.offsetWidth/2-x+left)<Math.abs(a.offsetLeft+a.offsetWidth/2-x+left)?b:a);
-    const pos=clamp(x-left-target.offsetWidth/2,first.offsetLeft,last.offsetLeft+last.offsetWidth-target.offsetWidth);
-    g.style.setProperty('--thumb-x',pos+'px');g.style.setProperty('--thumb-w',target.offsetWidth+'px');
+    target=stops.reduce((a,b)=>Math.abs(b.x+b.w/2-x+left)<Math.abs(a.x+a.w/2-x+left)?b:a);
+    const pos=clamp(x-left-target.w/2,first.x,last.x+last.w-target.w);
+    g.style.setProperty('--thumb-x',pos+'px');g.style.setProperty('--thumb-w',target.w+'px');
    },
    end(cancel){
     dragging=null;g.classList.remove('tracking');
-    if(!cancel&&target&&!target.classList.contains('active')){selection();target.click()}
+    if(!cancel&&target&&!target.b.classList.contains('active')){selection();target.b.click()}
     sync(g);
    }
   };
@@ -956,32 +1137,46 @@ function createMotion(){
    }
   };
  }
+ function resizePad(box,dy){
+  if(!mobile.matches||reduce.matches)return;
+  for(const el of [panel.firstElementChild,...box.children]){
+   if(el.classList.contains('groupFooter'))break;
+   if(!el.hidden)animate(el,[{transform:'translateY('+dy+'px)'},{transform:'none'}],180);
+  }
+ }
  function score(dot){
   if(dot)animate(dot,[{transform:'scale(.45)'},{transform:'scale(1.35)',offset:.58},{transform:'scale(1)'}],225);
  }
 
  // The sheet owns only its handle. A vertical pan inside a form still scrolls.
  function depth(progress){
-  main.style.setProperty('--sheet-scale',1-(mobile.matches ? .055 : .018)*progress);
-  mask.style.setProperty('--shade',.36*progress);
+  mask.style.setProperty('--shade',.46*progress);
  }
  function present(){
   stop(panel);stop(mask);
   const first=!body.classList.contains('sheetOpen');
-  main.style.transformOrigin='50% '+(innerHeight*.46-main.getBoundingClientRect().top)+'px';
+  panel.inert=false;
   depth(1);body.classList.add('sheetOpen');
   if(first)animate(mask,[{opacity:0},{opacity:1}],185);
-  animate(panel,[{transform:first&&mobile.matches?'translateY(100%)':'translateY(12px) scale(.975)',opacity:.52},
-   {transform:'none',opacity:1}],first?345:190,spring);
-  observe();
+  animate(panel,[{transform:first&&mobile.matches?'translateY(100%)':'translateY(12px) scale(.985)',opacity:.7},
+   {transform:'none',opacity:1}],first?245:170);
+  unwatchPanel?.();unwatchPanel=observe(panel);
  }
  function dismiss(){
   stop(panel);stop(mask);body.classList.remove('sheetOpen','sheetDrag');
-  panel.style.transform='';depth(0);
-  observe();
+  panel.style.transform='';panel.inert=false;depth(0);
+  unwatchPanel?.();unwatchPanel=null;
+ }
+ function closeGroups(){
+  if(panel.inert)return;
+  if(!mobile.matches||reduce.matches||!panel.animate)return closeDialog();
+  const exit=animate(panel,[{transform:'none'},{transform:'translateY(102%)'}],165,'cubic-bezier(.4,0,.8,.55)');
+  depth(0);panel.inert=true;
+  exit.finished.then(closeDialog,()=>{if(panel.inert)closeDialog()});
  }
  function requestClose(){
-  if(mask.hidden)return;
+  if(mask.hidden||panel.inert)return;
+  if($('groupPad'))return $('groupPad').dataset.dirty==='yes'?$('groupPad').requestExit():closeGroups();
   if($('seriesRun')?.dataset.dirty==='yes')return $('seriesExit').click();
   if($('tally')&&!$('tallySave').disabled){
    if($('tallyExit')){$('keepTally').focus();return}
@@ -1008,11 +1203,11 @@ function createMotion(){
     const drop=!cancel&&(dy>height*.26||dy>36&&v>.55);
     const from=panel.style.transform;
     panel.style.transform='';body.classList.remove('sheetDrag');depth(1);
-    if(drop&&$('seriesRun')?.dataset.dirty!=='yes'&&(!$('tally')||$('tallySave').disabled)&&from){
+    if(drop&&$('groupPad')?.dataset.dirty!=='yes'&&$('seriesRun')?.dataset.dirty!=='yes'&&(!$('tally')||$('tallySave').disabled)&&from){
      const exit=animate(panel,[{transform:from},{transform:'translateY(105%)'}],160);
      if(exit){
       depth(0);
-      exit.finished.then(()=>{if(!mask.hidden)requestClose()},()=>{});
+      exit.finished.then(()=>{if(!mask.hidden)closeDialog()},()=>{});
       return;
      }
     }
@@ -1146,5 +1341,5 @@ function createMotion(){
  window.addEventListener('resize',()=>{finish(null,true);document.querySelectorAll(groups).forEach(sync)});
  reduce.addEventListener('change',reset);
  body.classList.add('hasMotion');
- return {cards,turn,fromRank,reveal,score,present,dismiss,requestClose,navigate,reset,refresh,observe};
+ return {cards,turn,fromRank,reveal,score,resizePad,present,dismiss,closeGroups,requestClose,navigate,reset,refresh,observe};
 }
